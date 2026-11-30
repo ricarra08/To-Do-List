@@ -5,7 +5,7 @@ import manifest from './package.json' with { type: 'json' };
 // including the contracts package, is bundled.
 await build({
   absWorkingDir: import.meta.dirname,
-  entryPoints: ['src/server.ts', 'src/db/migrate.ts'],
+  entryPoints: ['src/server.ts', 'src/db/migrate.ts', 'src/db/seed.ts'],
   outbase: 'src',
   outdir: 'dist',
   bundle: true,

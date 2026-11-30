@@ -7,6 +7,7 @@ x-api: &api
   environment:
     APP_ENV: local
     DATABASE_URL: postgres://todo:todo@db:5432/todo
+    SEED_DEMO_USERS: 'true'
 
 services:
   db:
@@ -26,7 +27,10 @@ services:
 
   migrate:
     <<: *api
-    command: ['node', '--enable-source-maps', 'apps/api/dist/db/migrate.js']
+    command:
+      - sh
+      - -c
+      - node --enable-source-maps apps/api/dist/db/migrate.js && node --enable-source-maps apps/api/dist/db/seed.js
     depends_on:
       db:
         condition: service_healthy

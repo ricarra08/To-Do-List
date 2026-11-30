@@ -11,7 +11,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev:db": "docker compose --profile dev up --detach --wait db-dev && npm run db:migrate -w @todo/api",
+    "dev:db": "docker compose --profile dev up --detach --wait db-dev && npm run db:migrate -w @todo/api && npm run db:seed -w @todo/api",
     "dev": "concurrently --names api,web --prefix-colors blue,green --kill-others-on-fail \"npm run dev -w @todo/api\" \"npm run dev -w @todo/web\"",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
@@ -37,6 +37,7 @@
   },
   "allowScripts": {
     "esbuild": false,
-    "fsevents": false
+    "fsevents": false,
+    "argon2": false
   }
 }
