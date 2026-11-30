@@ -1,14 +1,10 @@
 import { createApp } from './app';
-import { loadConfig, type Config } from './config/env';
-import { createPool } from './db/client';
-import { createLogger } from './logger';
+import { bootstrap } from './bootstrap';
 import { createShutdown } from './shutdown';
 
 const SHUTDOWN_DEADLINE_MS = 5_000;
 
-const config = readConfig();
-const logger = createLogger(config.logLevel);
-const pool = createPool(config, logger);
+const { config, logger, pool } = bootstrap();
 
 const app = createApp({
   logger,
@@ -36,12 +32,3 @@ const stop = () => {
 
 process.once('SIGTERM', stop);
 process.once('SIGINT', stop);
-
-function readConfig(): Config {
-  try {
-    return loadConfig(process.env);
-  } catch (error) {
-    createLogger('info').fatal(String(error));
-    process.exit(1);
-  }
-}

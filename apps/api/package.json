@@ -6,11 +6,14 @@
   "scripts": {
     "dev": "tsx watch --clear-screen=false --env-file=../../.env src/server.ts",
     "build": "node build.mjs",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx --env-file=../../.env src/db/migrate.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "drizzle-orm": "0.45.4",
     "express": "5.3.0",
     "helmet": "8.3.0",
     "pg": "8.23.1",
@@ -22,6 +25,7 @@
     "@types/express": "5.0.6",
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
+    "drizzle-kit": "0.31.11",
     "esbuild": "0.28.2",
     "supertest": "7.3.1",
     "tsx": "4.23.15"

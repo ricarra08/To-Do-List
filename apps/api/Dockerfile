@@ -25,6 +25,7 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=prod-deps /app ./
 COPY --from=build /app/apps/api/dist apps/api/dist
+COPY apps/api/drizzle apps/api/drizzle
 USER node
 EXPOSE 3000
 CMD ["node", "--enable-source-maps", "apps/api/dist/server.js"]

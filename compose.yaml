@@ -1,5 +1,13 @@
 name: todo
 
+x-api: &api
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+  environment:
+    APP_ENV: local
+    DATABASE_URL: postgres://todo:todo@db:5432/todo
+
 services:
   db:
     image: postgres:17.12-bookworm
@@ -16,16 +24,18 @@ services:
       timeout: 3s
       retries: 30
 
-  api:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-    environment:
-      APP_ENV: local
-      DATABASE_URL: postgres://todo:todo@db:5432/todo
+  migrate:
+    <<: *api
+    command: ['node', '--enable-source-maps', 'apps/api/dist/db/migrate.js']
     depends_on:
       db:
         condition: service_healthy
+
+  api:
+    <<: *api
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test:
         - CMD
@@ -46,5 +56,24 @@ services:
     ports:
       - '127.0.0.1:${WEB_PORT:-8080}:8080'
 
+  db-dev:
+    profiles: [dev]
+    image: postgres:17.12-bookworm
+    environment:
+      POSTGRES_USER: todo_dev
+      POSTGRES_PASSWORD: todo_dev
+      POSTGRES_DB: todo_dev
+    ports:
+      - '127.0.0.1:${DEV_DB_PORT:-5432}:5432'
+    volumes:
+      - db-dev-data:/var/lib/postgresql/data
+      - ./deploy/postgres/create-test-database.sql:/docker-entrypoint-initdb.d/create-test-database.sql:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'todo_dev', '-d', 'todo_dev']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
 volumes:
   db-data:
+  db-dev-data:
