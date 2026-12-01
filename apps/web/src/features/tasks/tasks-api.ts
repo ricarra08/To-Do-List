@@ -12,6 +12,9 @@ const taskListSchema = z.array(taskSchema);
 export const fetchTasks = (signal: AbortSignal): Promise<Task[]> =>
   apiRequest('/tasks', { schema: taskListSchema, signal });
 
+export const fetchTask = (id: string, signal: AbortSignal): Promise<Task> =>
+  apiRequest(`/tasks/${id}`, { schema: taskSchema, signal });
+
 export const createTask = (input: CreateTaskInput): Promise<Task> =>
   apiRequest('/tasks', { method: 'POST', body: input, schema: taskSchema });
 

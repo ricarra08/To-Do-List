@@ -29,6 +29,7 @@ export function serveTasks(initial: Task[] = []) {
 
   const api = {
     reads: 0,
+    taskReads: 0,
     writes: [] as Write[],
 
     hold() {
@@ -58,6 +59,13 @@ export function serveTasks(initial: Task[] = []) {
       const tasksWhenRead = tasks;
       await gate;
       return HttpResponse.json(tasksWhenRead);
+    }),
+
+    http.get('/api/tasks/:id', async ({ params }) => {
+      api.taskReads += 1;
+      const taskWhenRead = tasks.find((task) => task.id === params.id);
+      await gate;
+      return taskWhenRead ? HttpResponse.json(taskWhenRead) : notFound();
     }),
 
     http.post('/api/tasks', async ({ request }) => {

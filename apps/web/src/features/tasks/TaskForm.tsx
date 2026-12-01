@@ -1,0 +1,137 @@
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import { prioritySchema, updateTaskSchema, type Task } from '@todo/contracts';
+import { useState, type FormEvent } from 'react';
+import { z } from 'zod';
+import {
+  editDraft,
+  shownValues,
+  unsavedEdits,
+  type TaskDraft,
+  type TaskValues,
+} from './task-draft';
+import { useSaveTask } from './use-tasks';
+
+type FieldErrors = Partial<Record<keyof TaskValues, string[]>>;
+
+const PRIORITY_NAMES: Record<Task['priority'], string> = {
+  none: 'None',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+};
+
+export function TaskForm({ task }: { task: Task }) {
+  const [draft, setDraft] = useState<TaskDraft | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [failure, setFailure] = useState<string>();
+  const [saved, setSaved] = useState(false);
+  const save = useSaveTask(task.id, setFailure);
+
+  const values = shownValues(draft, task);
+  const unsaved = unsavedEdits(draft, task);
+  const canSave = Object.keys(unsaved).length > 0 && !save.isPending;
+
+  const edit = (change: Partial<TaskValues>) => {
+    setDraft((current) => editDraft(current, task, change));
+    setFieldErrors((errors) =>
+      Object.fromEntries(Object.entries(errors).filter(([field]) => !(field in change))),
+    );
+    setFailure(undefined);
+    setSaved(false);
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!draft) return;
+
+    const parsed = updateTaskSchema.safeParse({ version: draft.base.version, ...unsaved });
+    if (!parsed.success) {
+      setFieldErrors(z.flattenError(parsed.error).fieldErrors);
+      return;
+    }
+
+    setFailure(undefined);
+    save.mutate(parsed.data, {
+      onSuccess: () => {
+        setDraft(null);
+        setSaved(true);
+      },
+    });
+  };
+
+  return (
+    <Stack component="form" noValidate onSubmit={handleSubmit} sx={{ gap: 2 }}>
+      <TextField
+        label="Title"
+        name="title"
+        autoComplete="off"
+        value={values.title}
+        onChange={(event) => {
+          edit({ title: event.target.value });
+        }}
+        error={Boolean(fieldErrors.title)}
+        helperText={fieldErrors.title?.[0]}
+        fullWidth
+      />
+      <TextField
+        label="Description"
+        name="description"
+        multiline
+        minRows={4}
+        value={values.description}
+        onChange={(event) => {
+          edit({ description: event.target.value });
+        }}
+        error={Boolean(fieldErrors.description)}
+        helperText={fieldErrors.description?.[0]}
+        fullWidth
+      />
+      <TextField
+        label="Priority"
+        name="priority"
+        select
+        slotProps={{ select: { native: true } }}
+        value={values.priority}
+        onChange={(event) => {
+          edit({ priority: prioritySchema.parse(event.target.value) });
+        }}
+        fullWidth
+      >
+        {prioritySchema.options.map((priority) => (
+          <option key={priority} value={priority}>
+            {PRIORITY_NAMES[priority]}
+          </option>
+        ))}
+      </TextField>
+      <FormControlLabel
+        label="Completed"
+        control={
+          <Checkbox
+            name="completed"
+            checked={values.completed}
+            onChange={(_event, checked) => {
+              edit({ completed: checked });
+            }}
+          />
+        }
+      />
+      {failure && <Alert severity="error">{failure}</Alert>}
+      {saved && (
+        <Alert severity="success" role="status">
+          Changes saved.
+        </Alert>
+      )}
+      <Box>
+        <Button type="submit" variant="contained" disabled={!canSave}>
+          Save
+        </Button>
+      </Box>
+    </Stack>
+  );
+}
