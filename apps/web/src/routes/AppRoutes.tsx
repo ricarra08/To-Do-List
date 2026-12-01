@@ -6,7 +6,7 @@ import { NotFoundPage } from './NotFoundPage';
 
 function SignedInOnly() {
   const { data: user } = useSession();
-  return user ? <Outlet context={user} /> : <Navigate to="/login" replace />;
+  return user ? <Outlet key={user.id} context={user} /> : <Navigate to="/login" replace />;
 }
 
 function SignedOutOnly() {

@@ -1,5 +1,5 @@
 import { focusManager, MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
-import { ApiError } from './api-client';
+import { ApiError, isUnauthenticated } from './api-client';
 
 const MAX_READ_RETRIES = 2;
 
@@ -23,7 +23,7 @@ type QueryClientOptions = { onUnauthenticated: (client: QueryClient) => void };
 
 export function createQueryClient({ onUnauthenticated }: QueryClientOptions): QueryClient {
   const reportUnauthenticated = (error: Error) => {
-    if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') onUnauthenticated(client);
+    if (isUnauthenticated(error)) onUnauthenticated(client);
   };
 
   const client: QueryClient = new QueryClient({

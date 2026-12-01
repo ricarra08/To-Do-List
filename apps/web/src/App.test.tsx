@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ALICE, signedInAs, signedOut } from './test/auth-handlers';
 import { renderApp } from './test/render';
 import { server } from './test/server';
+import { serveTasks } from './test/task-handlers';
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 
@@ -28,6 +29,7 @@ describe('routing while signed out', () => {
 describe('routing while signed in', () => {
   it.each(['/', '/login', '/tasks'])('shows the tasks page at %s', async (path) => {
     server.use(signedInAs(ALICE));
+    serveTasks();
 
     renderApp(path);
 

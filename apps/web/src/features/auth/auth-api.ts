@@ -1,11 +1,11 @@
 import { userSchema, type LoginRequest, type User } from '@todo/contracts';
-import { ApiError, apiRequest } from '../../lib/api-client';
+import { apiRequest, isUnauthenticated } from '../../lib/api-client';
 
 export async function fetchCurrentUser(signal: AbortSignal): Promise<User | null> {
   try {
     return await apiRequest('/auth/me', { schema: userSchema, signal });
   } catch (error) {
-    if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') return null;
+    if (isUnauthenticated(error)) return null;
     throw error;
   }
 }

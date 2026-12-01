@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { ALICE, BOB, signedInAs, signedOut } from '../../test/auth-handlers';
-import { createTestQueryClient, renderWithClient } from '../../test/render';
+import { renderWithClient } from '../../test/render';
 import { server } from '../../test/server';
 import { forgetUser, SESSION_KEY, useSession } from './session';
 import { SessionGate } from './SessionGate';
@@ -150,13 +150,15 @@ describe('the session query', () => {
 });
 
 describe('forgetUser', () => {
-  it('marks the client signed out and drops everything else it had cached', () => {
-    const client = createTestQueryClient();
-    client.setQueryData(SESSION_KEY, ALICE);
+  it('signs the client out and drops everything else it had cached', async () => {
+    server.use(signedInAs(ALICE));
+    const { client } = renderGate();
+    await screen.findByText('Signed in as alice@example.com');
     client.setQueryData(ALICE_TASKS, [{ title: 'Plan the surprise party' }]);
 
     forgetUser(client);
 
+    expect(await screen.findByText('Signed out')).toBeInTheDocument();
     expect(client.getQueryData(SESSION_KEY)).toBeNull();
     expect(client.getQueryData(ALICE_TASKS)).toBeUndefined();
   });

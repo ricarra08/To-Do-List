@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ALICE, invalidCredentials, signedOut } from '../../test/auth-handlers';
 import { renderApp } from '../../test/render';
 import { server } from '../../test/server';
+import { serveTasks } from '../../test/task-handlers';
 
 const ALICE_LOGIN = { email: 'alice@example.com', password: 'alice-demo-pass' };
 
@@ -72,6 +73,7 @@ describe('LoginPage', () => {
 
   it('opens the tasks page for the user who signed in', async () => {
     server.use(http.post('/api/auth/login', () => HttpResponse.json(ALICE)));
+    serveTasks();
     const user = userEvent.setup();
     renderApp('/login');
 
@@ -120,6 +122,7 @@ describe('LoginPage', () => {
         return HttpResponse.json(ALICE);
       }),
     );
+    serveTasks();
     const user = userEvent.setup();
     renderApp('/login');
     await fillIn(user);

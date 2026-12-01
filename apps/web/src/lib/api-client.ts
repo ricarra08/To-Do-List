@@ -14,6 +14,9 @@ export class ApiError extends Error {
 
 export class NetworkError extends Error {}
 
+export const isUnauthenticated = (error: unknown): boolean =>
+  error instanceof ApiError && error.code === 'UNAUTHENTICATED';
+
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;

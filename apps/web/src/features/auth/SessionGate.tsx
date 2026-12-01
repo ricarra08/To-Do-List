@@ -4,10 +4,11 @@ import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Container from '@mui/material/Container';
 import type { ReactNode } from 'react';
-import { useSession } from './session';
+import { useDropPreviousUserData, useSession } from './session';
 
 export function SessionGate({ children }: { children: ReactNode }) {
   const session = useSession();
+  useDropPreviousUserData(session.data?.id);
 
   if (session.data !== undefined) return children;
 
