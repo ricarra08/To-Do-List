@@ -1,0 +1,326 @@
+import { randomUUID } from 'node:crypto';
+import { taskSchema, type Task } from '@todo/contracts';
+import request from 'supertest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { clientFor, createSignedInUser, createTestApp } from './support/app';
+import { pool } from './support/database';
+
+type SignedInUser = Awaited<ReturnType<typeof createSignedInUser>>;
+
+const NOT_FOUND = {
+  error: { code: 'NOT_FOUND', message: 'The requested resource was not found.' },
+};
+
+const { app } = createTestApp();
+let alice: SignedInUser;
+let bob: SignedInUser;
+
+const as = (user: SignedInUser) => clientFor(app, user);
+
+async function createTask(user: SignedInUser, input: object = { title: 'Buy milk' }) {
+  const response = await as(user).post('/api/tasks', input);
+  return taskSchema.parse(response.body);
+}
+
+async function listTasks(user: SignedInUser): Promise<Task[]> {
+  const response = await as(user).get('/api/tasks');
+  return taskSchema.array().parse(response.body);
+}
+
+async function countTasks(): Promise<number> {
+  const { rows } = await pool.query<{ count: number }>('select count(*)::int as count from tasks');
+  return rows[0]!.count;
+}
+
+beforeEach(async () => {
+  alice = await createSignedInUser('alice@example.com');
+  bob = await createSignedInUser('bob@example.com');
+});
+
+describe('POST /api/tasks', () => {
+  it('creates a task with the defaults and says where it lives', async () => {
+    const response = await as(alice).post('/api/tasks', { title: '  Buy milk ' });
+
+    expect(response.status).toBe(201);
+    const task = taskSchema.parse(response.body);
+    expect(task).toMatchObject({
+      title: 'Buy milk',
+      description: '',
+      priority: 'none',
+      completed: false,
+      version: 1,
+    });
+    expect(response.headers).toMatchObject({
+      location: `/api/tasks/${task.id}`,
+      'cache-control': 'no-store',
+    });
+  });
+
+  it('keeps the description and priority that were sent', async () => {
+    const task = await createTask(alice, {
+      title: 'Buy milk',
+      description: ' two litres\n',
+      priority: 'high',
+    });
+
+    expect(task).toMatchObject({ description: ' two litres\n', priority: 'high' });
+  });
+
+  it('puts each new task above the earlier ones', async () => {
+    const first = await createTask(alice, { title: 'First' });
+    const second = await createTask(alice, { title: 'Second' });
+    const third = await createTask(alice, { title: 'Third' });
+
+    expect(third.rank < second.rank && second.rank < first.rank).toBe(true);
+    expect((await listTasks(alice)).map((task) => task.title)).toEqual([
+      'Third',
+      'Second',
+      'First',
+    ]);
+  });
+
+  it('gives ten tasks created at once ten different ranks', async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        as(alice).post('/api/tasks', { title: `Task ${index}` }),
+      ),
+    );
+
+    expect(responses.map((response) => response.status)).toEqual(Array(10).fill(201));
+    expect(new Set((await listTasks(alice)).map((task) => task.rank)).size).toBe(10);
+  });
+
+  it('answers 503 and creates nothing when the ordering lock is held too long', async () => {
+    const impatient = createTestApp({ lockTimeoutMs: 100 }).app;
+    const blocker = await pool.connect();
+
+    try {
+      await blocker.query('begin');
+      await blocker.query('select id from users where id = $1 for no key update', [alice.id]);
+
+      const response = await clientFor(impatient, alice).post('/api/tasks', { title: 'Buy milk' });
+
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({
+        error: { code: 'SERVICE_UNAVAILABLE', message: 'The service is busy. Try again.' },
+      });
+    } finally {
+      await blocker.query('rollback');
+      blocker.release();
+    }
+    expect(await countTasks()).toBe(0);
+  });
+
+  it.each([
+    ['a missing title', {}],
+    ['a title of only spaces', { title: '   ' }],
+    ['a title over 200 characters', { title: 'x'.repeat(201) }],
+    ['a description over 5,000 characters', { title: 'Buy milk', description: 'x'.repeat(5001) }],
+    ['an unknown priority', { title: 'Buy milk', priority: 'urgent' }],
+    ['a rank', { title: 'Buy milk', rank: 'a0' }],
+    ['an owner', { title: 'Buy milk', userId: randomUUID() }],
+  ])('answers %s with 400 and creates nothing', async (_label, input) => {
+    const response = await as(alice).post('/api/tasks', input);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
+    expect(await countTasks()).toBe(0);
+  });
+});
+
+describe('GET /api/tasks', () => {
+  it('lists only the caller’s tasks', async () => {
+    await createTask(alice, { title: 'Alice’s task' });
+    await createTask(bob, { title: 'Bob’s task' });
+
+    expect((await listTasks(alice)).map((task) => task.title)).toEqual(['Alice’s task']);
+    expect((await listTasks(bob)).map((task) => task.title)).toEqual(['Bob’s task']);
+  });
+
+  it('returns an empty list for a user with no tasks', async () => {
+    const response = await as(alice).get('/api/tasks');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
+  });
+});
+
+describe('GET /api/tasks/:id', () => {
+  it('returns one task', async () => {
+    const task = await createTask(alice);
+
+    const response = await as(alice).get(`/api/tasks/${task.id}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(task);
+  });
+
+  it('answers 404 for a task that does not exist', async () => {
+    const response = await as(alice).get(`/api/tasks/${randomUUID()}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual(NOT_FOUND);
+  });
+});
+
+describe('PATCH /api/tasks/:id', () => {
+  it('changes only the fields sent, adds one to the version and moves updatedAt', async () => {
+    const task = await createTask(alice, { title: 'Buy milk', description: 'two litres' });
+    await pool.query(`update tasks set updated_at = now() - interval '1 hour'`);
+
+    const response = await as(alice).patch(`/api/tasks/${task.id}`, {
+      version: 1,
+      completed: true,
+    });
+
+    expect(response.status).toBe(200);
+    const updated = taskSchema.parse(response.body);
+    expect(updated).toEqual({
+      ...task,
+      completed: true,
+      version: 2,
+      updatedAt: updated.updatedAt,
+    });
+    expect(Date.now() - Date.parse(updated.updatedAt)).toBeLessThan(60_000);
+  });
+
+  it('trims a new title', async () => {
+    const task = await createTask(alice);
+
+    const response = await as(alice).patch(`/api/tasks/${task.id}`, {
+      version: 1,
+      title: ' Buy oat milk ',
+    });
+
+    expect(taskSchema.parse(response.body).title).toBe('Buy oat milk');
+  });
+
+  it('answers a stale version with 409 and changes nothing', async () => {
+    const task = await createTask(alice);
+    await as(alice).patch(`/api/tasks/${task.id}`, { version: 1, completed: true });
+    const current = (await listTasks(alice))[0];
+
+    const response = await as(alice).patch(`/api/tasks/${task.id}`, {
+      version: 1,
+      title: 'Too late',
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: {
+        code: 'VERSION_CONFLICT',
+        message: 'This task was changed elsewhere. Reload it before saving.',
+      },
+    });
+    expect(await listTasks(alice)).toEqual([current]);
+  });
+
+  it('lets exactly one of two updates with the same version win', async () => {
+    const task = await createTask(alice);
+
+    const responses = await Promise.all(
+      ['First writer', 'Second writer'].map((title) =>
+        as(alice).patch(`/api/tasks/${task.id}`, { version: 1, title }),
+      ),
+    );
+
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    const winner = taskSchema.parse(responses.find((response) => response.status === 200)?.body);
+    expect(await listTasks(alice)).toEqual([{ ...winner, version: 2 }]);
+  });
+
+  it.each([
+    ['no version', { completed: true }],
+    ['no field to change', { version: 1 }],
+    ['a title over 200 characters', { version: 1, title: 'x'.repeat(201) }],
+    ['a rank', { version: 1, completed: true, rank: 'a0' }],
+  ])('answers %s with 400 and changes nothing', async (_label, update) => {
+    const task = await createTask(alice);
+
+    const response = await as(alice).patch(`/api/tasks/${task.id}`, update);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
+    expect(await listTasks(alice)).toEqual([task]);
+  });
+
+  it('answers 404 for a task that does not exist', async () => {
+    const response = await as(alice).patch(`/api/tasks/${randomUUID()}`, {
+      version: 1,
+      completed: true,
+    });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual(NOT_FOUND);
+  });
+});
+
+describe('DELETE /api/tasks/:id', () => {
+  it('deletes the task, and answers 404 the second time', async () => {
+    const task = await createTask(alice);
+
+    const first = await as(alice).delete(`/api/tasks/${task.id}`);
+    const second = await as(alice).delete(`/api/tasks/${task.id}`);
+
+    expect(first.status).toBe(204);
+    expect(first.text).toBe('');
+    expect(second.status).toBe(404);
+    expect(second.body).toEqual(NOT_FOUND);
+    expect(await listTasks(alice)).toEqual([]);
+  });
+});
+
+describe('another user’s task', () => {
+  it.each([
+    ['read', (id: string) => as(bob).get(`/api/tasks/${id}`)],
+    [
+      'changed',
+      (id: string) => as(bob).patch(`/api/tasks/${id}`, { version: 1, title: 'Taken over' }),
+    ],
+    ['deleted', (id: string) => as(bob).delete(`/api/tasks/${id}`)],
+  ])('cannot be %s: the answer is the 404 of a missing task', async (_label, attempt) => {
+    const task = await createTask(alice);
+
+    const response = await attempt(task.id);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual(NOT_FOUND);
+    expect(await listTasks(alice)).toEqual([task]);
+  });
+});
+
+describe('without a session', () => {
+  const id = randomUUID();
+
+  it.each([
+    ['GET /api/tasks', () => request(app).get('/api/tasks')],
+    ['POST /api/tasks', () => request(app).post('/api/tasks').send({ title: 'Buy milk' })],
+    ['GET /api/tasks/:id', () => request(app).get(`/api/tasks/${id}`)],
+    [
+      'PATCH /api/tasks/:id',
+      () => request(app).patch(`/api/tasks/${id}`).send({ version: 1, completed: true }),
+    ],
+    ['DELETE /api/tasks/:id', () => request(app).delete(`/api/tasks/${id}`)],
+  ])('%s answers 401', async (_label, attempt) => {
+    const response = await attempt();
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      error: { code: 'UNAUTHENTICATED', message: 'Sign in to continue.' },
+    });
+    expect(await countTasks()).toBe(0);
+  });
+});
+
+describe('a malformed task id', () => {
+  it.each([
+    ['read', () => as(alice).get('/api/tasks/not-a-uuid')],
+    ['changed', () => as(alice).patch('/api/tasks/not-a-uuid', { version: 1, completed: true })],
+    ['deleted', () => as(alice).delete('/api/tasks/not-a-uuid')],
+  ])('cannot be %s: 400', async (_label, attempt) => {
+    const response = await attempt();
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
+  });
+});

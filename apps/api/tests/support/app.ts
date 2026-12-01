@@ -1,6 +1,9 @@
+import type { Express } from 'express';
+import request from 'supertest';
 import { createApp, type AppDependencies } from '../../src/app';
 import { createDb } from '../../src/db/client';
 import { hashPassword } from '../../src/features/auth/password';
+import { createSessionToken, hashSessionToken } from '../../src/features/auth/session-token';
 import { createLogger } from '../../src/logger';
 import { pool } from './database';
 
@@ -28,4 +31,30 @@ export async function createUser(email: string, password: string) {
     [email, await hashPassword(password)],
   );
   return { id: rows[0]!.id, email, password };
+}
+
+export async function createSignedInUser(email: string) {
+  const { rows } = await pool.query<{ id: string }>(
+    'insert into users (email, password_hash) values ($1, $2) returning id',
+    [email, 'not-a-real-hash'],
+  );
+  const id = rows[0]!.id;
+  const token = createSessionToken();
+  await pool.query(
+    `insert into sessions (token_hash, user_id, expires_at)
+     values ($1, $2, now() + interval '1 hour')`,
+    [hashSessionToken(token), id],
+  );
+
+  return { id, email, cookie: `todo_session=${token}` };
+}
+
+export function clientFor(app: Express, { cookie }: { cookie: string }) {
+  return {
+    get: (path: string) => request(app).get(path).set('Cookie', cookie),
+    post: (path: string, body: object) => request(app).post(path).set('Cookie', cookie).send(body),
+    patch: (path: string, body: object) =>
+      request(app).patch(path).set('Cookie', cookie).send(body),
+    delete: (path: string) => request(app).delete(path).set('Cookie', cookie),
+  };
 }

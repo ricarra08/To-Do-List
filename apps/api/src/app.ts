@@ -7,6 +7,8 @@ import type { Database } from './db/client';
 import { createAuthRepository } from './features/auth/auth.repository';
 import { authRoutes, type SessionSettings } from './features/auth/auth.routes';
 import { createAuthService } from './features/auth/auth.service';
+import { tasksRoutes } from './features/tasks/tasks.routes';
+import { createTasksService } from './features/tasks/tasks.service';
 import { errorHandler } from './middleware/error-handler';
 import { jsonBody } from './middleware/json-body';
 import { noStore } from './middleware/no-store';
@@ -18,6 +20,7 @@ export type AppDependencies = {
   db: Database;
   session: SessionSettings;
   healthCheckTimeoutMs?: number;
+  lockTimeoutMs?: number;
 };
 
 export function createApp({
@@ -26,11 +29,13 @@ export function createApp({
   db,
   session,
   healthCheckTimeoutMs = 2_000,
+  lockTimeoutMs = 5_000,
 }: AppDependencies): Express {
   const auth = createAuthService({
     repository: createAuthRepository(db),
     sessionTtlSeconds: session.ttlSeconds,
   });
+  const tasks = createTasksService({ db, lockTimeoutMs });
   const app = express();
 
   app.use(
@@ -57,6 +62,7 @@ export function createApp({
 
   app.use('/api', noStore, cookieParser(), jsonBody);
   app.use('/api/auth', authRoutes(auth, session));
+  app.use('/api/tasks', tasksRoutes(tasks, auth));
 
   app.use(notFound);
   app.use(errorHandler(logger));

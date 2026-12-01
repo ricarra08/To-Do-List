@@ -59,4 +59,19 @@ describe('createShutdown', () => {
 
     expect(events).toEqual(['server closed', 'pool closed']);
   });
+
+  it('gives up on a pool that does not close before the deadline', async () => {
+    const server = await listen((_req, res) => res.end());
+    const shutdown = createShutdown({
+      server,
+      pool: { end: () => new Promise<void>(() => {}) },
+      logger: pino({ level: 'silent' }),
+      deadlineMs: 20,
+    });
+
+    await expect(shutdown()).rejects.toThrow(
+      'The database pool did not close before the deadline.',
+    );
+    expect(server.listening).toBe(false);
+  });
 });

@@ -27,3 +27,7 @@ export function createPool(
 export const createDb = (pool: Pool) => drizzle(pool, { schema });
 
 export type Database = ReturnType<typeof createDb>;
+
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+export type Executor = Database | Transaction;

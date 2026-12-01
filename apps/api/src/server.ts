@@ -32,7 +32,7 @@ const shutdown = createShutdown({ server, pool, logger, deadlineMs: SHUTDOWN_DEA
 const stop = () => {
   shutdown().catch((error: unknown) => {
     logger.error({ err: error }, 'Shutdown failed');
-    process.exitCode = 1;
+    process.exit(1);
   });
 };
 
