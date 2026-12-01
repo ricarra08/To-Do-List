@@ -2,23 +2,13 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
+import { ALICE, BOB, signedInAs, signedOut } from '../../test/auth-handlers';
 import { createTestQueryClient, renderWithClient } from '../../test/render';
 import { server } from '../../test/server';
 import { forgetUser, SESSION_KEY, useSession } from './session';
 import { SessionGate } from './SessionGate';
 
-const ALICE = { id: '3f0c1f3e-6f0a-4d5e-9c1b-2a7d8e9f0a1b', email: 'alice@example.com' };
-const BOB = { id: '7b1e9c2d-4a5f-4c3b-8d2e-1f0a9b8c7d6e', email: 'bob@example.com' };
 const ALICE_TASKS = ['tasks', ALICE.id, 'list'];
-
-const signedInAs = (user: typeof ALICE) => http.get('/api/auth/me', () => HttpResponse.json(user));
-
-const signedOut = http.get('/api/auth/me', () =>
-  HttpResponse.json(
-    { error: { code: 'UNAUTHENTICATED', message: 'Sign in to continue.' } },
-    { status: 401 },
-  ),
-);
 
 function Probe() {
   const { data: user } = useSession();

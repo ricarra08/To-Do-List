@@ -1,11 +1,29 @@
-import { Route, Routes } from 'react-router';
-import { HomePage } from './HomePage';
+import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { LoginPage } from '../features/auth/LoginPage';
+import { useSession } from '../features/auth/session';
+import { TasksPage } from '../features/tasks/TasksPage';
 import { NotFoundPage } from './NotFoundPage';
+
+function SignedInOnly() {
+  const { data: user } = useSession();
+  return user ? <Outlet context={user} /> : <Navigate to="/login" replace />;
+}
+
+function SignedOutOnly() {
+  const { data: user } = useSession();
+  return user ? <Navigate to="/tasks" replace /> : <Outlet />;
+}
 
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route index element={<Navigate to="/tasks" replace />} />
+      <Route element={<SignedOutOnly />}>
+        <Route path="login" element={<LoginPage />} />
+      </Route>
+      <Route element={<SignedInOnly />}>
+        <Route path="tasks" element={<TasksPage />} />
+      </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

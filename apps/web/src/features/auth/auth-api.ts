@@ -1,4 +1,4 @@
-import { userSchema, type User } from '@todo/contracts';
+import { userSchema, type LoginRequest, type User } from '@todo/contracts';
 import { ApiError, apiRequest } from '../../lib/api-client';
 
 export async function fetchCurrentUser(signal: AbortSignal): Promise<User | null> {
@@ -9,3 +9,8 @@ export async function fetchCurrentUser(signal: AbortSignal): Promise<User | null
     throw error;
   }
 }
+
+export const signIn = (credentials: LoginRequest): Promise<User> =>
+  apiRequest('/auth/login', { method: 'POST', body: credentials, schema: userSchema });
+
+export const signOut = (): Promise<void> => apiRequest('/auth/logout', { method: 'POST' });
