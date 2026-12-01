@@ -13,6 +13,7 @@ const envSchema = z
       .enum(['silent', 'fatal', 'error', 'warn', 'info', 'debug', 'trace'])
       .default('info'),
     SEED_DEMO_USERS: z.stringbool().default(false),
+    SESSION_TTL_SECONDS: z.coerce.number().int().min(1).default(86_400),
   })
   .refine((env) => !(env.APP_ENV === 'production' && env.SEED_DEMO_USERS), {
     path: ['SEED_DEMO_USERS'],
@@ -25,6 +26,7 @@ const envSchema = z
     dbPoolMax: env.DB_POOL_MAX,
     logLevel: env.LOG_LEVEL,
     seedDemoUsers: env.SEED_DEMO_USERS,
+    sessionTtlSeconds: env.SESSION_TTL_SECONDS,
   }));
 
 export type Config = z.infer<typeof envSchema>;

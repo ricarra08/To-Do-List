@@ -1,7 +1,12 @@
+import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { AppError } from './app-error';
+import type { Database } from './db/client';
+import { createAuthRepository } from './features/auth/auth.repository';
+import { authRoutes, type SessionSettings } from './features/auth/auth.routes';
+import { createAuthService } from './features/auth/auth.service';
 import { errorHandler } from './middleware/error-handler';
 import { jsonBody } from './middleware/json-body';
 import { noStore } from './middleware/no-store';
@@ -10,14 +15,22 @@ import { notFound } from './middleware/not-found';
 export type AppDependencies = {
   logger: Logger;
   checkDatabase: () => Promise<void>;
+  db: Database;
+  session: SessionSettings;
   healthCheckTimeoutMs?: number;
 };
 
 export function createApp({
   logger,
   checkDatabase,
+  db,
+  session,
   healthCheckTimeoutMs = 2_000,
 }: AppDependencies): Express {
+  const auth = createAuthService({
+    repository: createAuthRepository(db),
+    sessionTtlSeconds: session.ttlSeconds,
+  });
   const app = express();
 
   app.use(
@@ -42,7 +55,8 @@ export function createApp({
     res.json({ status: 'ok' });
   });
 
-  app.use('/api', noStore, jsonBody);
+  app.use('/api', noStore, cookieParser(), jsonBody);
+  app.use('/api/auth', authRoutes(auth, session));
 
   app.use(notFound);
   app.use(errorHandler(logger));

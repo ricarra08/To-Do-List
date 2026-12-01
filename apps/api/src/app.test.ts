@@ -1,12 +1,18 @@
+import { Pool } from 'pg';
 import { pino } from 'pino';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { type AppDependencies, createApp } from './app';
+import { createDb } from './db/client';
+
+const unusedDb = createDb(new Pool({ connectionString: 'postgres://unused.invalid/unused' }));
 
 const createTestApp = (overrides: Partial<AppDependencies> = {}) =>
   createApp({
     logger: pino({ level: 'silent' }),
     checkDatabase: () => Promise.resolve(),
+    db: unusedDb,
+    session: { ttlSeconds: 86_400, secureCookie: false },
     ...overrides,
   });
 

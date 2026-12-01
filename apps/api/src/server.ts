@@ -1,5 +1,6 @@
 import { createApp } from './app';
 import { bootstrap } from './bootstrap';
+import { createDb } from './db/client';
 import { createShutdown } from './shutdown';
 
 const SHUTDOWN_DEADLINE_MS = 5_000;
@@ -10,6 +11,11 @@ const app = createApp({
   logger,
   checkDatabase: async () => {
     await pool.query('select 1');
+  },
+  db: createDb(pool),
+  session: {
+    ttlSeconds: config.sessionTtlSeconds,
+    secureCookie: config.appEnv === 'production',
   },
 });
 

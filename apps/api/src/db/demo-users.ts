@@ -1,7 +1,7 @@
-import { argon2id, hash } from 'argon2';
-import { drizzle } from 'drizzle-orm/node-postgres';
 import type { Pool } from 'pg';
 import type { Config } from '../config/env';
+import { hashPassword } from '../features/auth/password';
+import { createDb } from './client';
 import { users } from './schema';
 
 const DEMO_USERS = [
@@ -18,11 +18,11 @@ export async function seedDemoUsers(pool: Pool, { appEnv, seedDemoUsers }: SeedC
   const rows = await Promise.all(
     DEMO_USERS.map(async ({ email, password }) => ({
       email,
-      passwordHash: await hash(password, { type: argon2id }),
+      passwordHash: await hashPassword(password),
     })),
   );
 
-  return drizzle(pool)
+  return createDb(pool)
     .insert(users)
     .values(rows)
     .onConflictDoNothing({ target: users.email })

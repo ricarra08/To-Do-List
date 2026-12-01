@@ -1,6 +1,8 @@
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import type { Logger } from 'pino';
 import type { Config } from '../config/env';
+import * as schema from './schema';
 
 const CONNECTION_TIMEOUT_MS = 5_000;
 
@@ -21,3 +23,7 @@ export function createPool(
 
   return pool;
 }
+
+export const createDb = (pool: Pool) => drizzle(pool, { schema });
+
+export type Database = ReturnType<typeof createDb>;

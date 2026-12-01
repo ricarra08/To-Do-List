@@ -12,6 +12,7 @@ describe('loadConfig', () => {
       dbPoolMax: 10,
       logLevel: 'info',
       seedDemoUsers: false,
+      sessionTtlSeconds: 86_400,
     });
   });
 
@@ -23,6 +24,7 @@ describe('loadConfig', () => {
       DB_POOL_MAX: '4',
       LOG_LEVEL: 'warn',
       SEED_DEMO_USERS: 'false',
+      SESSION_TTL_SECONDS: '3600',
     });
 
     expect(config).toEqual({
@@ -32,6 +34,7 @@ describe('loadConfig', () => {
       dbPoolMax: 4,
       logLevel: 'warn',
       seedDemoUsers: false,
+      sessionTtlSeconds: 3600,
     });
   });
 
@@ -51,6 +54,16 @@ describe('loadConfig', () => {
     ['a DB_POOL_MAX below 1', 'DB_POOL_MAX', { DATABASE_URL, DB_POOL_MAX: '0' }],
     ['an unknown LOG_LEVEL', 'LOG_LEVEL', { DATABASE_URL, LOG_LEVEL: 'verbose' }],
     ['an unknown APP_ENV', 'APP_ENV', { DATABASE_URL, APP_ENV: 'staging' }],
+    [
+      'a SESSION_TTL_SECONDS of zero',
+      'SESSION_TTL_SECONDS',
+      { DATABASE_URL, SESSION_TTL_SECONDS: '0' },
+    ],
+    [
+      'a non-numeric SESSION_TTL_SECONDS',
+      'SESSION_TTL_SECONDS',
+      { DATABASE_URL, SESSION_TTL_SECONDS: 'a day' },
+    ],
     [
       'a SEED_DEMO_USERS that is not a boolean',
       'SEED_DEMO_USERS',
