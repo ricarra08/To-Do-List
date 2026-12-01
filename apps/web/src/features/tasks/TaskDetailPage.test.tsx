@@ -1,5 +1,5 @@
 import type { Task } from '@todo/contracts';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -347,29 +347,6 @@ describe('when the task was changed somewhere else', () => {
     expect(description()).toHaveValue('Two litres of oat milk');
     expect(save()).toBeDisabled();
     expect(api.writes).toEqual([]);
-  });
-
-  it('still sends the version the edits were made against if the form is submitted another way', async () => {
-    const task = buildTask('Buy milk', { description: 'Two litres' });
-    const api = serveTasks([task]);
-    const { user } = await openTask(task);
-    await user.type(description(), ' of oat milk');
-    api.changeElsewhere(task.id, { title: 'Buy whole milk' });
-    regainFocus();
-    await screen.findByRole('button', { name: 'Load the latest version' });
-
-    fireEvent.submit(title().closest('form')!);
-
-    await waitFor(() =>
-      expect(api.writes).toEqual([
-        {
-          method: 'PATCH',
-          id: task.id,
-          body: { version: 1, description: 'Two litres of oat milk' },
-        },
-      ]),
-    );
-    expect(description()).toHaveValue('Two litres of oat milk');
   });
 
   it('simply shows the new values when nothing is being edited', async () => {

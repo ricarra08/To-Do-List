@@ -11,12 +11,7 @@ const ownedBy = (userId: string, id: string) => and(eq(tasks.id, id), eq(tasks.u
 
 // Every write that reads or changes a user's task order takes this lock first, so those writes
 // run one at a time. NO KEY UPDATE leaves the foreign-key checks of other inserts unblocked.
-export async function lockUserTaskOrder(
-  tx: Transaction,
-  userId: string,
-  lockTimeoutMs: number,
-): Promise<void> {
-  await tx.execute(sql`select set_config('lock_timeout', ${String(lockTimeoutMs)}, true)`);
+export async function lockUserTaskOrder(tx: Transaction, userId: string): Promise<void> {
   await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
 }
 

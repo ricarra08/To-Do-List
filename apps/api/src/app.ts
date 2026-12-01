@@ -20,7 +20,6 @@ export type AppDependencies = {
   db: Database;
   session: SessionSettings;
   healthCheckTimeoutMs?: number;
-  lockTimeoutMs?: number;
 };
 
 export function createApp({
@@ -29,13 +28,12 @@ export function createApp({
   db,
   session,
   healthCheckTimeoutMs = 2_000,
-  lockTimeoutMs = 5_000,
 }: AppDependencies): Express {
   const auth = createAuthService({
     repository: createAuthRepository(db),
     sessionTtlSeconds: session.ttlSeconds,
   });
-  const tasks = createTasksService({ db, lockTimeoutMs });
+  const tasks = createTasksService(db);
   const app = express();
 
   app.use(

@@ -129,7 +129,7 @@ describe('completing a task', () => {
     serveTasks([buildTask('Buy milk')]);
     server.use(
       http.patch('/api/tasks/:id', () =>
-        errorResponse(503, 'SERVICE_UNAVAILABLE', 'The service is busy. Try again.'),
+        errorResponse(500, 'INTERNAL_ERROR', 'An unexpected error occurred.'),
       ),
     );
     const user = userEvent.setup();
@@ -138,7 +138,7 @@ describe('completing a task', () => {
 
     await user.click(buyMilk);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The service is busy. Try again.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('An unexpected error occurred.');
     expect(buyMilk).not.toBeChecked();
   });
 

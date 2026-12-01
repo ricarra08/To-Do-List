@@ -13,33 +13,12 @@ import {
   updateTaskAtVersion,
 } from './tasks.repository';
 
-type TasksServiceDependencies = { db: Database; lockTimeoutMs: number };
-
-const LOCK_NOT_AVAILABLE = '55P03';
-
-function postgresCode(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null) return undefined;
-  if ('code' in error && typeof error.code === 'string') return error.code;
-  return 'cause' in error ? postgresCode(error.cause) : undefined;
-}
-
-export function createTasksService({ db, lockTimeoutMs }: TasksServiceDependencies) {
-  async function withTaskOrderLocked<T>(
-    userId: string,
-    work: (tx: Transaction) => Promise<T>,
-  ): Promise<T> {
-    try {
-      return await db.transaction(async (tx) => {
-        await lockUserTaskOrder(tx, userId, lockTimeoutMs);
-        return work(tx);
-      });
-    } catch (error) {
-      if (postgresCode(error) !== LOCK_NOT_AVAILABLE) throw error;
-      throw new AppError(503, 'SERVICE_UNAVAILABLE', 'The service is busy. Try again.', {
-        cause: error,
-      });
-    }
-  }
+export function createTasksService(db: Database) {
+  const withTaskOrderLocked = <T>(userId: string, work: (tx: Transaction) => Promise<T>) =>
+    db.transaction(async (tx) => {
+      await lockUserTaskOrder(tx, userId);
+      return work(tx);
+    });
 
   return {
     async list(userId: string): Promise<Task[]> {

@@ -90,27 +90,6 @@ describe('POST /api/tasks', () => {
     expect(new Set((await listTasks(alice)).map((task) => task.rank)).size).toBe(10);
   });
 
-  it('answers 503 and creates nothing when the ordering lock is held too long', async () => {
-    const impatient = createTestApp({ lockTimeoutMs: 100 }).app;
-    const blocker = await pool.connect();
-
-    try {
-      await blocker.query('begin');
-      await blocker.query('select id from users where id = $1 for no key update', [alice.id]);
-
-      const response = await clientFor(impatient, alice).post('/api/tasks', { title: 'Buy milk' });
-
-      expect(response.status).toBe(503);
-      expect(response.body).toEqual({
-        error: { code: 'SERVICE_UNAVAILABLE', message: 'The service is busy. Try again.' },
-      });
-    } finally {
-      await blocker.query('rollback');
-      blocker.release();
-    }
-    expect(await countTasks()).toBe(0);
-  });
-
   it.each([
     ['a missing title', {}],
     ['a title of only spaces', { title: '   ' }],
