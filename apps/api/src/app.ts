@@ -3,6 +3,8 @@ import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { AppError } from './app-error';
 import { errorHandler } from './middleware/error-handler';
+import { jsonBody } from './middleware/json-body';
+import { noStore } from './middleware/no-store';
 import { notFound } from './middleware/not-found';
 
 export type AppDependencies = {
@@ -39,6 +41,8 @@ export function createApp({
     });
     res.json({ status: 'ok' });
   });
+
+  app.use('/api', noStore, jsonBody);
 
   app.use(notFound);
   app.use(errorHandler(logger));

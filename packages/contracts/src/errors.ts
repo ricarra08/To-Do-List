@@ -1,6 +1,15 @@
 import { z } from 'zod';
 
-export const errorCodeSchema = z.enum(['NOT_FOUND', 'INTERNAL_ERROR', 'SERVICE_UNAVAILABLE']);
+export const errorCodeSchema = z.enum([
+  'VALIDATION_ERROR',
+  'UNAUTHENTICATED',
+  'INVALID_CREDENTIALS',
+  'NOT_FOUND',
+  'PAYLOAD_TOO_LARGE',
+  'UNSUPPORTED_MEDIA_TYPE',
+  'INTERNAL_ERROR',
+  'SERVICE_UNAVAILABLE',
+]);
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 

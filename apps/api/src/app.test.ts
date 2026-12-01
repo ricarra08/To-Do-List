@@ -78,6 +78,20 @@ describe('unknown routes', () => {
   });
 });
 
+describe('caching', () => {
+  it('marks every /api response as not storable', async () => {
+    const response = await request(createTestApp()).get('/api/unknown');
+
+    expect(response.headers).toMatchObject({ 'cache-control': 'no-store' });
+  });
+
+  it('leaves the health endpoints without a cache header', async () => {
+    const response = await request(createTestApp()).get('/livez');
+
+    expect(response.headers).not.toHaveProperty('cache-control');
+  });
+});
+
 describe('security headers', () => {
   it('sends hardening headers and hides the framework', async () => {
     const response = await request(createTestApp()).get('/livez');

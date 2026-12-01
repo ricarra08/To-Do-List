@@ -10,7 +10,7 @@ const toAppError = (error: unknown): AppError =>
 
 export function errorHandler(logger: Logger): ErrorRequestHandler {
   return (error: unknown, req, res, _next) => {
-    const { status, code, message, cause } = toAppError(error);
+    const { status, code, message, details, cause } = toAppError(error);
 
     if (status >= 500) {
       logger.error({ err: cause, code, method: req.method, path: req.path }, 'Request failed');
@@ -21,7 +21,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
       return;
     }
 
-    const body: ErrorEnvelope = { error: { code, message } };
+    const body: ErrorEnvelope = { error: { code, message, ...(details && { details }) } };
     res.status(status).json(body);
   };
 }

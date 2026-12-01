@@ -30,6 +30,20 @@ describe('errorHandler', () => {
     expect(logError).not.toHaveBeenCalled();
   });
 
+  it('includes the details of an AppError that has them', async () => {
+    const details = { formErrors: [], fieldErrors: { title: ['Enter a title.'] } };
+    const { app } = setup(
+      failingWith(new AppError(400, 'VALIDATION_ERROR', 'The request is not valid.', { details })),
+    );
+
+    const response = await request(app).get('/');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: { code: 'VALIDATION_ERROR', message: 'The request is not valid.', details },
+    });
+  });
+
   it('answers an unexpected error with a generic 500 and logs the original', async () => {
     const failure = new Error('connect ECONNREFUSED postgres://todo:s3cret@db');
     const { app, logError } = setup(failingWith(failure));
