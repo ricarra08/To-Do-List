@@ -24,17 +24,22 @@ export function TaskRow({ task, onToggle, onDelete }: TaskRowProps) {
   return (
     <ListItem
       disableGutters
+      divider
       secondaryAction={
-        <IconButton aria-label={`Delete ${task.title}`} onClick={onDelete}>
+        <IconButton
+          aria-label={`Delete ${task.title}`}
+          onClick={onDelete}
+          sx={{ color: 'text.secondary', mr: -1.25 }}
+        >
           <DeleteOutlined />
         </IconButton>
       }
     >
       <Checkbox
-        edge="start"
         checked={task.completed}
         onChange={onToggle}
         slotProps={{ input: { 'aria-labelledby': titleId } }}
+        sx={{ ml: -1.25, mr: 0.5 }}
       />
       <ListItemText
         primary={task.title}

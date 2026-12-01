@@ -43,7 +43,9 @@ export function TaskList({ onWriteFailed }: { onWriteFailed: ReportFailure }) {
   return (
     <>
       {tasks.data.length === 0 ? (
-        <Typography color="text.secondary">No tasks yet. Add your first one above.</Typography>
+        <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
+          No tasks yet. Add your first one above.
+        </Typography>
       ) : (
         <List disablePadding>
           {tasks.data.map((task) => (

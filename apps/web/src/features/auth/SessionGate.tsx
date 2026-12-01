@@ -2,8 +2,8 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
-import Container from '@mui/material/Container';
 import type { ReactNode } from 'react';
+import { Page } from '../../components/Page';
 import { useDropPreviousUserData, useSession } from './session';
 
 export function SessionGate({ children }: { children: ReactNode }) {
@@ -14,7 +14,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
 
   if (session.isError) {
     return (
-      <Container component="main" maxWidth="sm" sx={{ py: 4 }}>
+      <Page>
         <Alert
           severity="error"
           action={
@@ -30,7 +30,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
         >
           {session.error.message}
         </Alert>
-      </Container>
+      </Page>
     );
   }
 

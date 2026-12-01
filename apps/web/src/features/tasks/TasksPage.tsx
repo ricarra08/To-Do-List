@@ -1,10 +1,11 @@
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Container from '@mui/material/Container';
 import Snackbar from '@mui/material/Snackbar';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
+import { Page } from '../../components/Page';
 import { useCurrentUser, useSignOut } from '../auth/session';
 import { QuickAdd } from './QuickAdd';
 import { TaskList } from './TaskList';
@@ -23,11 +24,8 @@ export function TasksPage() {
   };
 
   return (
-    <Container component="main" maxWidth="sm" sx={{ py: 4 }}>
-      <Stack
-        direction="row"
-        sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2 }}
-      >
+    <Page>
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
         <Typography component="h1" variant="h4">
           Tasks
         </Typography>
@@ -36,19 +34,22 @@ export function TasksPage() {
             signOut.mutate();
           }}
           disabled={signOut.isPending}
+          sx={{ mr: -1 }}
         >
           Sign out
         </Button>
       </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere', mb: 3 }}>
+        Signed in as{' '}
+        <Box component="span" sx={{ color: 'text.primary' }}>
+          {user.email}
+        </Box>
+      </Typography>
       {signOut.isError && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {signOut.error.message}
         </Alert>
       )}
-      <Typography variant="body2" color="text.secondary">
-        Signed in as
-      </Typography>
-      <Typography sx={{ overflowWrap: 'anywhere', mb: 3 }}>{user.email}</Typography>
       <QuickAdd onWriteFailed={showWriteFailure} />
       <TaskList onWriteFailed={showWriteFailure} />
       <Snackbar
@@ -62,6 +63,6 @@ export function TasksPage() {
           {writeFailure.message}
         </Alert>
       </Snackbar>
-    </Container>
+    </Page>
   );
 }

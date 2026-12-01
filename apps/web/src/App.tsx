@@ -8,7 +8,7 @@ import { theme } from './theme/theme';
 export function App({ queryClient }: { queryClient: QueryClient }) {
   return (
     <ThemeProvider theme={theme}>
-      <CssBaseline />
+      <CssBaseline enableColorScheme />
       <QueryClientProvider client={queryClient}>
         <SessionGate>
           <AppRoutes />

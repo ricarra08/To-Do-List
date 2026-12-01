@@ -1,12 +1,12 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
-import Container from '@mui/material/Container';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { loginRequestSchema, type LoginRequest } from '@todo/contracts';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { z } from 'zod';
+import { Page } from '../../components/Page';
 import { useSignIn } from './session';
 
 type FieldErrors = Partial<Record<keyof LoginRequest, string[]>>;
@@ -29,8 +29,8 @@ export function LoginPage() {
   };
 
   return (
-    <Container component="main" maxWidth="xs" sx={{ py: 6 }}>
-      <Typography component="h1" variant="h4" gutterBottom>
+    <Page width="form">
+      <Typography component="h1" variant="h4" sx={{ mb: 3 }}>
         Sign in
       </Typography>
       <Stack component="form" noValidate onSubmit={handleSubmit} sx={{ gap: 2 }}>
@@ -61,6 +61,6 @@ export function LoginPage() {
           Sign in
         </Button>
       </Stack>
-    </Container>
+    </Page>
   );
 }
