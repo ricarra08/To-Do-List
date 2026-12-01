@@ -43,3 +43,15 @@ export function unsavedEdits(draft: TaskDraft | null, task: Task): Partial<TaskV
 
   return unsaved;
 }
+
+export const hasUnsavedEdits = (draft: TaskDraft | null, task: Task): boolean =>
+  Object.keys(unsavedEdits(draft, task)).length > 0;
+
+export const isBehind = (draft: TaskDraft | null, task: Task): boolean =>
+  draft !== null && draft.base.version !== task.version && hasUnsavedEdits(draft, task);
+
+export const changedElsewhere = (draft: TaskDraft | null, task: Task): TaskField[] =>
+  draft ? TASK_FIELDS.filter((field) => draft.base[field] !== task[field]) : [];
+
+export const rebaseDraft = (draft: TaskDraft, latest: Task): TaskDraft | null =>
+  editDraft(null, latest, draft.edits);

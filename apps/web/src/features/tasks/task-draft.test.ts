@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildTask } from '../../test/task-handlers';
-import { editDraft, shownValues, unsavedEdits } from './task-draft';
+import {
+  changedElsewhere,
+  editDraft,
+  isBehind,
+  rebaseDraft,
+  shownValues,
+  unsavedEdits,
+} from './task-draft';
 
 const task = buildTask('Buy milk', { description: 'Two litres', priority: 'low', version: 3 });
 const newer = { ...task, description: 'Three litres', version: 4 };
@@ -75,5 +82,55 @@ describe('unsavedEdits', () => {
     const draft = editDraft(null, task, { title: 'Buy oat milk' });
 
     expect(unsavedEdits(draft, { ...task, title: 'Buy oat milk', version: 4 })).toEqual({});
+  });
+});
+
+describe('isBehind', () => {
+  it('is true when there are unsaved edits and the latest copy has another version', () => {
+    const draft = editDraft(null, task, { title: 'Buy oat milk' });
+
+    expect(isBehind(draft, newer)).toBe(true);
+    expect(isBehind(draft, task)).toBe(false);
+  });
+
+  it('is false when nothing is unsaved, whatever the version', () => {
+    const draft = editDraft(null, task, { title: 'Buy oat milk' });
+
+    expect(isBehind(draft, { ...newer, title: 'Buy oat milk' })).toBe(false);
+    expect(isBehind(null, newer)).toBe(false);
+  });
+});
+
+describe('changedElsewhere', () => {
+  it('names the fields whose value moved since the draft started', () => {
+    const draft = editDraft(null, task, { title: 'Buy oat milk' });
+
+    expect(changedElsewhere(draft, { ...newer, completed: true })).toEqual([
+      'description',
+      'completed',
+    ]);
+    expect(changedElsewhere(draft, { ...task, version: 5 })).toEqual([]);
+  });
+});
+
+describe('rebaseDraft', () => {
+  it('moves the edits onto the latest copy', () => {
+    const draft = editDraft(null, task, { title: 'Buy oat milk', priority: 'high' });
+
+    const rebased = rebaseDraft(draft!, newer);
+
+    expect(rebased).toEqual({ base: newer, edits: { title: 'Buy oat milk', priority: 'high' } });
+    expect(shownValues(rebased, newer).description).toBe('Three litres');
+    expect(isBehind(rebased, newer)).toBe(false);
+  });
+
+  it('drops the edits the latest copy already holds, and the draft when none is left', () => {
+    const draft = editDraft(null, task, { title: 'Buy oat milk', priority: 'high' });
+
+    expect(rebaseDraft(draft!, { ...newer, priority: 'high' })).toEqual({
+      base: { ...newer, priority: 'high' },
+      edits: { title: 'Buy oat milk' },
+    });
+    expect(rebaseDraft(draft!, { ...newer, title: 'Buy oat milk', priority: 'high' })).toBeNull();
   });
 });

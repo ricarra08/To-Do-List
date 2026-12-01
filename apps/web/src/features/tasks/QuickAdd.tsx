@@ -2,7 +2,7 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import { createTaskSchema } from '@todo/contracts';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type SubmitEvent } from 'react';
 import { z } from 'zod';
 import { useCreateTask, type ReportFailure } from './use-tasks';
 
@@ -12,7 +12,7 @@ export function QuickAdd({ onWriteFailed }: { onWriteFailed: ReportFailure }) {
   const titleInput = useRef<HTMLInputElement>(null);
   const create = useCreateTask(onWriteFailed);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const parsed = createTaskSchema.safeParse({ title });

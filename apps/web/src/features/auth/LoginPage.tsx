@@ -4,7 +4,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { loginRequestSchema, type LoginRequest } from '@todo/contracts';
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type SubmitEvent } from 'react';
 import { z } from 'zod';
 import { Page } from '../../components/Page';
 import { useSignIn } from './session';
@@ -20,7 +20,7 @@ export function LoginPage() {
     setCredentials((current) => ({ ...current, [field]: event.target.value }));
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const parsed = loginRequestSchema.safeParse(credentials);
