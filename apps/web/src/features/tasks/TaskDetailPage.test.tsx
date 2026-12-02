@@ -270,6 +270,7 @@ describe('going back from a task', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Tasks' });
     expect(currentUrl()).toBe('/tasks?status=active');
+    expect(screen.getByRole('tab', { name: 'Active' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('returns to the plain list when the task was opened by its URL', async () => {

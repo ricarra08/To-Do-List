@@ -1,4 +1,10 @@
-import { createTaskSchema, updateTaskSchema, type Task } from '@todo/contracts';
+import {
+  createTaskSchema,
+  taskFiltersSchema,
+  updateTaskSchema,
+  type Task,
+  type TaskFilters,
+} from '@todo/contracts';
 import { http, HttpResponse } from 'msw/http';
 import { errorResponse } from './error-response';
 import { server } from './server';
@@ -23,12 +29,20 @@ export function buildTask(title: string, overrides: Partial<Task> = {}): Task {
 const invalid = () => errorResponse(400, 'VALIDATION_ERROR', 'The request is not valid.');
 const notFound = () => errorResponse(404, 'NOT_FOUND', 'The requested resource was not found.');
 
+const matches =
+  ({ q = '', status, priority }: TaskFilters) =>
+  (task: Task) =>
+    [task.title, task.description].some((text) => text.toLowerCase().includes(q.toLowerCase())) &&
+    (!status || task.completed === (status === 'completed')) &&
+    (!priority || task.priority === priority);
+
 export function serveTasks(initial: Task[] = []) {
   let tasks = initial;
   let gate = Promise.resolve();
 
   const api = {
     reads: 0,
+    listQueries: [] as string[],
     taskReads: 0,
     writes: [] as Write[],
 
@@ -54,11 +68,17 @@ export function serveTasks(initial: Task[] = []) {
   };
 
   server.use(
-    http.get('/api/tasks', async () => {
+    http.get('/api/tasks', async ({ request }) => {
       api.reads += 1;
+      const { searchParams } = new URL(request.url);
+      api.listQueries.push(searchParams.toString());
+      const filters = taskFiltersSchema.safeParse(Object.fromEntries(searchParams));
       const tasksWhenRead = tasks;
       await gate;
-      return HttpResponse.json(tasksWhenRead);
+
+      return filters.success
+        ? HttpResponse.json(tasksWhenRead.filter(matches(filters.data)))
+        : invalid();
     }),
 
     http.get('/api/tasks/:id', async ({ params }) => {

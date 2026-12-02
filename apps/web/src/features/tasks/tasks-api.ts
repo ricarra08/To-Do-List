@@ -2,6 +2,7 @@ import {
   taskSchema,
   type CreateTaskInput,
   type Task,
+  type TaskFilters,
   type UpdateTaskRequest,
 } from '@todo/contracts';
 import { z } from 'zod';
@@ -9,8 +10,15 @@ import { ApiError, apiRequest } from '../../lib/api-client';
 
 const taskListSchema = z.array(taskSchema);
 
-export const fetchTasks = (signal: AbortSignal): Promise<Task[]> =>
-  apiRequest('/tasks', { schema: taskListSchema, signal });
+export function fetchTasks(filters: TaskFilters, signal: AbortSignal): Promise<Task[]> {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) params.set(name, value);
+  }
+  const query = params.toString();
+
+  return apiRequest(query ? `/tasks?${query}` : '/tasks', { schema: taskListSchema, signal });
+}
 
 export const fetchTask = (id: string, signal: AbortSignal): Promise<Task> =>
   apiRequest(`/tasks/${id}`, { schema: taskSchema, signal });

@@ -1,4 +1,4 @@
-import type { Task, UpdateTaskRequest } from '@todo/contracts';
+import type { Task, TaskFilters, UpdateTaskRequest } from '@todo/contracts';
 import {
   queryOptions,
   useMutation,
@@ -20,17 +20,17 @@ type TaskCache = {
 };
 
 type TaskWrite<Variables, Result> = {
-  send: (variables: Variables, tasks: Task[] | undefined) => Promise<Result>;
+  send: (variables: Variables, cached: (id: string) => Task | undefined) => Promise<Result>;
   store: (cache: TaskCache, result: Result, variables: Variables) => void;
   changedTask?: (variables: Variables) => string;
 };
 
 const TASK_WRITE_QUEUE = { id: 'tasks' };
 
-const taskListQuery = (userId: string) =>
+const taskListQuery = (userId: string, filters: TaskFilters) =>
   queryOptions({
-    queryKey: taskKeys.list(userId),
-    queryFn: ({ signal }) => fetchTasks(signal),
+    queryKey: taskKeys.list(userId, filters),
+    queryFn: ({ signal }) => fetchTasks(filters, signal),
   });
 
 const taskDetailQuery = (userId: string, id: string) =>
@@ -39,21 +39,34 @@ const taskDetailQuery = (userId: string, id: string) =>
     queryFn: ({ signal }) => fetchTask(id, signal),
   });
 
+// A list cached under other filters can hold an older copy, so the highest version wins.
+const cachedCopy = (client: QueryClient, userId: string, id: string): Task | undefined =>
+  client
+    .getQueriesData<Task[]>({ queryKey: taskKeys.lists(userId) })
+    .flatMap(([, tasks]) => tasks ?? [])
+    .filter((task) => task.id === id)
+    .sort((a, b) => b.version - a.version)
+    .at(0);
+
 function taskCache(client: QueryClient, userId: string): TaskCache {
-  const changeList = (change: (tasks: Task[]) => Task[]) => {
-    client.setQueryData(taskListQuery(userId).queryKey, (tasks) => tasks && change(tasks));
+  const changeLists = (change: (tasks: Task[]) => Task[]) => {
+    client.setQueriesData<Task[]>(
+      { queryKey: taskKeys.lists(userId) },
+      (tasks) => tasks && change(tasks),
+    );
   };
 
   return {
+    // A filtered list gets a new task from the refetch that follows, if the task matches.
     add: (task) => {
-      changeList((tasks) => [task, ...tasks]);
+      client.setQueryData(taskListQuery(userId, {}).queryKey, (tasks) => tasks && [task, ...tasks]);
     },
     put: (task) => {
-      changeList((tasks) => tasks.map((other) => (other.id === task.id ? task : other)));
+      changeLists((tasks) => tasks.map((other) => (other.id === task.id ? task : other)));
       client.setQueryData(taskDetailQuery(userId, task.id).queryKey, (cached) => cached && task);
     },
     remove: (id) => {
-      changeList((tasks) => tasks.filter((task) => task.id !== id));
+      changeLists((tasks) => tasks.filter((task) => task.id !== id));
     },
   };
 }
@@ -70,9 +83,9 @@ function describeFailure(error: Error): string {
   return error.message;
 }
 
-export function useTasks() {
+export function useTasks(filters: TaskFilters) {
   const user = useCurrentUser();
-  return useQuery(taskListQuery(user.id));
+  return useQuery(taskListQuery(user.id, filters));
 }
 
 export function useTask(id: string) {
@@ -81,8 +94,7 @@ export function useTask(id: string) {
 
   return useQuery({
     ...taskDetailQuery(user.id, id),
-    initialData: () =>
-      client.getQueryData(taskListQuery(user.id).queryKey)?.find((task) => task.id === id),
+    initialData: () => cachedCopy(client, user.id, id),
   });
 }
 
@@ -92,11 +104,10 @@ function useTaskWrite<Variables, Result>(
 ) {
   const user = useCurrentUser();
   const client = useQueryClient();
-  const list = taskListQuery(user.id).queryKey;
 
   return useMutation({
     scope: TASK_WRITE_QUEUE,
-    mutationFn: (variables: Variables) => send(variables, client.getQueryData(list)),
+    mutationFn: (variables: Variables) => send(variables, (id) => cachedCopy(client, user.id, id)),
     onSuccess: async (result, variables) => {
       // A response that was requested before this write would undo it.
       await client.cancelQueries({ queryKey: taskKeys.all(user.id) });
@@ -108,7 +119,7 @@ function useTaskWrite<Variables, Result>(
     onSettled: (_result, error, variables) => {
       if (isUnauthenticated(error)) return;
 
-      void client.invalidateQueries({ queryKey: list });
+      void client.invalidateQueries({ queryKey: taskKeys.lists(user.id) });
       if (changedTask) {
         void client.invalidateQueries({
           queryKey: taskKeys.detail(user.id, changedTask(variables)),
@@ -132,8 +143,8 @@ export const useCreateTask = (onFailure: ReportFailure) =>
 export const useToggleTask = (onFailure: ReportFailure) =>
   useTaskWrite(
     {
-      send: (id: string, tasks) => {
-        const task = tasks?.find((candidate) => candidate.id === id);
+      send: (id: string, cached) => {
+        const task = cached(id);
 
         return task
           ? updateTask(id, { version: task.version, completed: !task.completed })

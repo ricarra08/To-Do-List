@@ -8,10 +8,12 @@ import type { Task } from '@todo/contracts';
 import { useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { TaskRow } from './TaskRow';
+import { useTaskFilters } from './use-task-filters';
 import { useDeleteTask, useTasks, useToggleTask, type ReportFailure } from './use-tasks';
 
 export function TaskList({ onWriteFailed }: { onWriteFailed: ReportFailure }) {
-  const tasks = useTasks();
+  const { filters } = useTaskFilters();
+  const tasks = useTasks(filters);
   const toggle = useToggleTask(onWriteFailed);
   const remove = useDeleteTask(onWriteFailed);
   const [taskToDelete, setTaskToDelete] = useState<Task>();
@@ -44,7 +46,9 @@ export function TaskList({ onWriteFailed }: { onWriteFailed: ReportFailure }) {
     <>
       {tasks.data.length === 0 ? (
         <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
-          No tasks yet. Add your first one above.
+          {Object.values(filters).some(Boolean)
+            ? 'No tasks match.'
+            : 'No tasks yet. Add your first one above.'}
         </Typography>
       ) : (
         <List disablePadding>

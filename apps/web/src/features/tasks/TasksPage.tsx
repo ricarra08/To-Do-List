@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Page } from '../../components/Page';
 import { useCurrentUser, useSignOut } from '../auth/session';
 import { QuickAdd } from './QuickAdd';
+import { TaskFilters } from './TaskFilters';
 import { TaskList } from './TaskList';
 
 export function TasksPage() {
@@ -51,6 +52,7 @@ export function TasksPage() {
         </Alert>
       )}
       <QuickAdd onWriteFailed={showWriteFailure} />
+      <TaskFilters />
       <TaskList onWriteFailed={showWriteFailure} />
       <Snackbar
         open={writeFailure.shown}
