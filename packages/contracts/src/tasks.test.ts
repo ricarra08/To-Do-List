@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTaskSchema, taskSchema, updateTaskSchema } from './tasks';
+import { createTaskSchema, taskFiltersSchema, taskSchema, updateTaskSchema } from './tasks';
 
 const USER_ID = '7b1e9c2d-4a5f-4c3b-8d2e-1f0a9b8c7d6e';
 
@@ -100,5 +100,33 @@ describe('updateTaskSchema', () => {
     ['an owner', { version: 1, completed: true, userId: USER_ID }],
   ])('rejects %s', (_label, change) => {
     expect(updateTaskSchema.safeParse(change).success).toBe(false);
+  });
+});
+
+describe('taskFiltersSchema', () => {
+  it.each([
+    ['no filter', {}],
+    ['a search', { q: 'milk' }],
+    ['a search of 200 characters', { q: 'x'.repeat(200) }],
+    ['a status', { status: 'active' }],
+    ['a priority', { priority: 'high' }],
+    ['all three', { q: 'milk', status: 'completed', priority: 'none' }],
+  ])('accepts %s', (_label, filters) => {
+    expect(taskFiltersSchema.parse(filters)).toEqual(filters);
+  });
+
+  it('trims the search, and drops one that is empty', () => {
+    expect(taskFiltersSchema.parse({ q: '  milk ' })).toEqual({ q: 'milk' });
+    expect(taskFiltersSchema.parse({ q: '   ', status: 'active' })).toEqual({ status: 'active' });
+  });
+
+  it.each([
+    ['a search over 200 characters', { q: 'x'.repeat(201) }],
+    ['an unknown status', { status: 'done' }],
+    ['an unknown priority', { priority: 'urgent' }],
+    ['an unknown field', { sort: 'title' }],
+    ['a repeated search', { q: ['milk', 'bread'] }],
+  ])('rejects %s', (_label, filters) => {
+    expect(taskFiltersSchema.safeParse(filters).success).toBe(false);
   });
 });

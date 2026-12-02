@@ -55,3 +55,16 @@ export const updateTaskSchema = z
   );
 
 export type UpdateTaskRequest = z.infer<typeof updateTaskSchema>;
+
+export const taskFiltersSchema = z.strictObject({
+  q: z
+    .string()
+    .trim()
+    .max(200)
+    .transform((q) => q || undefined)
+    .optional(),
+  status: z.enum(['active', 'completed']).optional(),
+  priority: prioritySchema.optional(),
+});
+
+export type TaskFilters = z.infer<typeof taskFiltersSchema>;

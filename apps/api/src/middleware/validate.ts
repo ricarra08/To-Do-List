@@ -17,6 +17,9 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
 export const parseParams = <Params>(schema: z.ZodType<Params>, req: Request): Params =>
   parse(schema, req.params);
 
+export const parseQuery = <Query>(schema: z.ZodType<Query>, req: Request): Query =>
+  parse(schema, req.query);
+
 export function validateBody<Body>(
   schema: z.ZodType<Body>,
   handler: BodyHandler<Body>,

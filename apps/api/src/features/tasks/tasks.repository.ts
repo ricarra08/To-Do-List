@@ -1,5 +1,5 @@
-import type { CreateTaskRequest, UpdateTaskRequest } from '@todo/contracts';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import type { CreateTaskRequest, TaskFilters, UpdateTaskRequest } from '@todo/contracts';
+import { and, asc, eq, ilike, or, sql } from 'drizzle-orm';
 import type { Executor, Transaction } from '../../db/client';
 import { tasks, users } from '../../db/schema';
 import type { TaskRow } from './task.dto';
@@ -31,8 +31,23 @@ export async function insertTask(db: Executor, task: NewTask): Promise<TaskRow> 
   return row;
 }
 
-export const listTasks = (db: Executor, userId: string): Promise<TaskRow[]> =>
-  db.select().from(tasks).where(eq(tasks.userId, userId)).orderBy(asc(tasks.rank));
+function matching({ q, status, priority }: TaskFilters) {
+  // Backslash is Postgres's default LIKE escape, so the term's own wildcards match literally.
+  const pattern = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : undefined;
+
+  return and(
+    pattern ? or(ilike(tasks.title, pattern), ilike(tasks.description, pattern)) : undefined,
+    status ? eq(tasks.completed, status === 'completed') : undefined,
+    priority ? eq(tasks.priority, priority) : undefined,
+  );
+}
+
+export const listTasks = (db: Executor, userId: string, filters: TaskFilters): Promise<TaskRow[]> =>
+  db
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.userId, userId), matching(filters)))
+    .orderBy(asc(tasks.rank));
 
 export async function findTask(
   db: Executor,

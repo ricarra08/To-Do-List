@@ -1,4 +1,4 @@
-import type { CreateTaskRequest, Task, UpdateTaskRequest } from '@todo/contracts';
+import type { CreateTaskRequest, Task, TaskFilters, UpdateTaskRequest } from '@todo/contracts';
 import { AppError, notFoundError } from '../../app-error';
 import type { Database, Transaction } from '../../db/client';
 import { rankBetween } from './rank';
@@ -21,8 +21,8 @@ export function createTasksService(db: Database) {
     });
 
   return {
-    async list(userId: string): Promise<Task[]> {
-      return (await listTasks(db, userId)).map(toTaskDto);
+    async list(userId: string, filters: TaskFilters): Promise<Task[]> {
+      return (await listTasks(db, userId, filters)).map(toTaskDto);
     },
 
     async get(userId: string, id: string): Promise<Task> {

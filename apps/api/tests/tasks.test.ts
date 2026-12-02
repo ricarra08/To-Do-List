@@ -27,6 +27,17 @@ async function listTasks(user: SignedInUser): Promise<Task[]> {
   return taskSchema.array().parse(response.body);
 }
 
+async function titlesFor(user: SignedInUser, filters: Record<string, string>): Promise<string[]> {
+  const response = await as(user).get('/api/tasks').query(filters);
+  return taskSchema
+    .array()
+    .parse(response.body)
+    .map((task) => task.title);
+}
+
+const complete = (user: SignedInUser, task: Task) =>
+  as(user).patch(`/api/tasks/${task.id}`, { version: task.version, completed: true });
+
 async function countTasks(): Promise<number> {
   const { rows } = await pool.query<{ count: number }>('select count(*)::int as count from tasks');
   return rows[0]!.count;
@@ -121,6 +132,74 @@ describe('GET /api/tasks', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([]);
+  });
+});
+
+describe('GET /api/tasks with filters', () => {
+  it('searches the title and the description, ignoring case, and keeps the list order', async () => {
+    await createTask(alice, { title: 'Buy MILK' });
+    await createTask(alice, { title: 'Call the bank' });
+    await createTask(alice, { title: 'Groceries', description: 'Oat milk and eggs' });
+
+    expect(await titlesFor(alice, { q: 'milk' })).toEqual(['Groceries', 'Buy MILK']);
+  });
+
+  it.each([
+    ['%', '100%', 'Save 100% of receipts', 'Save 1000 receipts'],
+    ['_', 'a_b', 'Rename a_b', 'Rename acb'],
+    ['\\', 'C:\\temp', 'Clear C:\\temp', 'Clear C:temp'],
+  ])('matches %s literally', async (_character, q, match, decoy) => {
+    await createTask(alice, { title: decoy });
+    await createTask(alice, { title: match });
+
+    expect(await titlesFor(alice, { q })).toEqual([match]);
+  });
+
+  it('trims the search, and treats an empty one as no search', async () => {
+    await createTask(alice, { title: 'Buy milk' });
+    await createTask(alice, { title: 'Call the bank' });
+
+    expect(await titlesFor(alice, { q: '  milk ' })).toEqual(['Buy milk']);
+    expect(await titlesFor(alice, { q: ' ' })).toEqual(['Call the bank', 'Buy milk']);
+  });
+
+  describe('by status and priority', () => {
+    beforeEach(async () => {
+      await complete(alice, await createTask(alice, { title: 'Buy milk', priority: 'high' }));
+      await createTask(alice, { title: 'Buy oat milk', priority: 'high' });
+      await createTask(alice, { title: 'Buy bread', priority: 'high' });
+      await createTask(alice, { title: 'Skim milk', priority: 'low' });
+    });
+
+    it.each([
+      [{ status: 'completed' }, ['Buy milk']],
+      [{ status: 'active' }, ['Skim milk', 'Buy bread', 'Buy oat milk']],
+      [{ priority: 'low' }, ['Skim milk']],
+      [{ q: 'milk', status: 'active', priority: 'high' }, ['Buy oat milk']],
+    ])('%j returns %j', async (filters, expected) => {
+      expect(await titlesFor(alice, filters)).toEqual(expected);
+    });
+  });
+
+  it('never returns another user’s matching task', async () => {
+    await createTask(alice, { title: 'Buy milk' });
+    await createTask(bob, { title: 'Buy milk too', priority: 'high' });
+
+    expect(await titlesFor(alice, { q: 'milk' })).toEqual(['Buy milk']);
+    expect(await titlesFor(alice, { priority: 'high' })).toEqual([]);
+  });
+
+  it.each([
+    ['an unknown status', 'status=done'],
+    ['an unknown priority', 'priority=urgent'],
+    ['an unknown parameter', 'sort=title'],
+    ['a repeated parameter', 'q=milk&q=bread'],
+    ['a search over 200 characters', `q=${'x'.repeat(201)}`],
+  ])('answers %s with 400', async (_label, query) => {
+    const response = await as(alice).get(`/api/tasks?${query}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
   });
 });
 
