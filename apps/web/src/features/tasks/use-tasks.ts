@@ -9,7 +9,7 @@ import {
 import { ApiError, isUnauthenticated, NetworkError } from '../../lib/api-client';
 import { useCurrentUser } from '../auth/session';
 import { taskKeys } from './task-keys';
-import { createTask, deleteTask, fetchTask, fetchTasks, updateTask } from './tasks-api';
+import { createTask, deleteTask, fetchTask, fetchTasks, moveTask, updateTask } from './tasks-api';
 
 export type ReportFailure = (message: string) => void;
 
@@ -166,6 +166,17 @@ export const useSaveTask = (id: string, onFailure: ReportFailure) =>
         cache.put(saved);
       },
       changedTask: () => id,
+    },
+    onFailure,
+  );
+
+export const useMoveTask = (onFailure: ReportFailure) =>
+  useTaskWrite(
+    {
+      send: ({ id, afterId }: { id: string; afterId: string | null }) => moveTask(id, { afterId }),
+      store: (cache, moved) => {
+        cache.put(moved);
+      },
     },
     onFailure,
   );

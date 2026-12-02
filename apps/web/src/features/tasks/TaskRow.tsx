@@ -1,6 +1,4 @@
-import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import Checkbox from '@mui/material/Checkbox';
-import IconButton from '@mui/material/IconButton';
 import Link from '@mui/material/Link';
 import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
@@ -8,6 +6,7 @@ import type { Task } from '@todo/contracts';
 import { useId } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router';
 import { openedFromList, taskUrl } from './task-links';
+import { TaskRowMenu, type Reorder } from './TaskRowMenu';
 
 const PRIORITY_LABELS: Record<Exclude<Task['priority'], 'none'>, string> = {
   low: 'Low priority',
@@ -19,9 +18,10 @@ type TaskRowProps = {
   task: Task;
   onToggle: () => void;
   onDelete: () => void;
+  reorder?: Reorder;
 };
 
-export function TaskRow({ task, onToggle, onDelete }: TaskRowProps) {
+export function TaskRow({ task, onToggle, onDelete, reorder }: TaskRowProps) {
   const titleId = useId();
   const { search } = useLocation();
 
@@ -29,15 +29,7 @@ export function TaskRow({ task, onToggle, onDelete }: TaskRowProps) {
     <ListItem
       disableGutters
       divider
-      secondaryAction={
-        <IconButton
-          aria-label={`Delete ${task.title}`}
-          onClick={onDelete}
-          sx={{ color: 'text.secondary', mr: -1.25 }}
-        >
-          <DeleteOutlined />
-        </IconButton>
-      }
+      secondaryAction={<TaskRowMenu title={task.title} reorder={reorder} onDelete={onDelete} />}
     >
       <Checkbox
         checked={task.completed}

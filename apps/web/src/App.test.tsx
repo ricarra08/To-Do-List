@@ -62,7 +62,7 @@ describe('the theme', () => {
 
     const controls = [
       screen.getByRole('button', { name: 'Sign out' }),
-      screen.getByRole('button', { name: 'Delete Buy milk' }),
+      screen.getByRole('button', { name: 'Actions for Buy milk' }),
       checkbox.parentElement!,
     ];
     for (const control of controls) {

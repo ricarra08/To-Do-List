@@ -1,6 +1,7 @@
 import {
   taskSchema,
   type CreateTaskInput,
+  type MoveTaskRequest,
   type Task,
   type TaskFilters,
   type UpdateTaskRequest,
@@ -28,6 +29,9 @@ export const createTask = (input: CreateTaskInput): Promise<Task> =>
 
 export const updateTask = (id: string, update: UpdateTaskRequest): Promise<Task> =>
   apiRequest(`/tasks/${id}`, { method: 'PATCH', body: update, schema: taskSchema });
+
+export const moveTask = (id: string, position: MoveTaskRequest): Promise<Task> =>
+  apiRequest(`/tasks/${id}/position`, { method: 'PUT', body: position, schema: taskSchema });
 
 export async function deleteTask(id: string): Promise<void> {
   try {

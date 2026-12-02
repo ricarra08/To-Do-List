@@ -1,5 +1,6 @@
 import {
   createTaskSchema,
+  moveTaskSchema,
   taskFiltersSchema,
   updateTaskSchema,
   type Task,
@@ -9,7 +10,7 @@ import { http, HttpResponse } from 'msw/http';
 import { errorResponse } from './error-response';
 import { server } from './server';
 
-type Write = { method: 'POST' | 'PATCH' | 'DELETE'; id?: unknown; body?: unknown };
+type Write = { method: 'POST' | 'PATCH' | 'PUT' | 'DELETE'; id?: unknown; body?: unknown };
 
 export function buildTask(title: string, overrides: Partial<Task> = {}): Task {
   return {
@@ -124,6 +125,31 @@ export function serveTasks(initial: Task[] = []) {
       const updated = { ...current, ...changes, version: version + 1 };
       tasks = tasks.map((task) => (task === current ? updated : task));
       return HttpResponse.json(updated);
+    }),
+
+    http.put('/api/tasks/:id/position', async ({ params, request }) => {
+      const body: unknown = await request.json();
+      api.writes.push({ method: 'PUT', id: params.id, body });
+      await gate;
+
+      const position = moveTaskSchema.safeParse(body);
+      if (!position.success) return invalid();
+
+      const moving = tasks.find((task) => task.id === params.id);
+      if (!moving) return notFound();
+
+      const others = tasks.filter((task) => task !== moving);
+      const anchorAt = others.findIndex((task) => task.id === position.data.afterId);
+      if (position.data.afterId !== null && anchorAt === -1) {
+        return errorResponse(
+          409,
+          'ANCHOR_UNAVAILABLE',
+          'The task to move after is no longer in your list.',
+        );
+      }
+
+      tasks = [...others.slice(0, anchorAt + 1), moving, ...others.slice(anchorAt + 1)];
+      return HttpResponse.json(moving);
     }),
 
     http.delete('/api/tasks/:id', async ({ params }) => {

@@ -9,12 +9,20 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { TaskRow } from './TaskRow';
 import { useTaskFilters } from './use-task-filters';
-import { useDeleteTask, useTasks, useToggleTask, type ReportFailure } from './use-tasks';
+import {
+  useDeleteTask,
+  useMoveTask,
+  useTasks,
+  useToggleTask,
+  type ReportFailure,
+} from './use-tasks';
 
 export function TaskList({ onWriteFailed }: { onWriteFailed: ReportFailure }) {
   const { filters } = useTaskFilters();
+  const filtered = Object.values(filters).some(Boolean);
   const tasks = useTasks(filters);
   const toggle = useToggleTask(onWriteFailed);
+  const move = useMoveTask(onWriteFailed);
   const remove = useDeleteTask(onWriteFailed);
   const [taskToDelete, setTaskToDelete] = useState<Task>();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -46,25 +54,39 @@ export function TaskList({ onWriteFailed }: { onWriteFailed: ReportFailure }) {
     <>
       {tasks.data.length === 0 ? (
         <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
-          {Object.values(filters).some(Boolean)
-            ? 'No tasks match.'
-            : 'No tasks yet. Add your first one above.'}
+          {filtered ? 'No tasks match.' : 'No tasks yet. Add your first one above.'}
         </Typography>
       ) : (
         <List disablePadding>
-          {tasks.data.map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              onToggle={() => {
-                toggle.mutate(task.id);
-              }}
-              onDelete={() => {
-                setTaskToDelete(task);
-                setConfirmingDelete(true);
-              }}
-            />
-          ))}
+          {tasks.data.map((task, index, all) => {
+            const below = all[index + 1];
+            const moveAfter = (afterId: string | null) => () => {
+              move.mutate({ id: task.id, afterId });
+            };
+
+            return (
+              <TaskRow
+                key={task.id}
+                task={task}
+                onToggle={() => {
+                  toggle.mutate(task.id);
+                }}
+                onDelete={() => {
+                  setTaskToDelete(task);
+                  setConfirmingDelete(true);
+                }}
+                reorder={
+                  filtered
+                    ? undefined
+                    : {
+                        // Moving up means following the task two rows above, or going to the top.
+                        onMoveUp: index > 0 ? moveAfter(all[index - 2]?.id ?? null) : undefined,
+                        onMoveDown: below && moveAfter(below.id),
+                      }
+                }
+              />
+            );
+          })}
         </List>
       )}
       {taskToDelete && (
