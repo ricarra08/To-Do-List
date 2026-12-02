@@ -9,6 +9,7 @@ import {
 import { ApiError, isUnauthenticated, NetworkError } from '../../lib/api-client';
 import { useCurrentUser } from '../auth/session';
 import { taskKeys } from './task-keys';
+import { moveAfter } from './task-order';
 import { createTask, deleteTask, fetchTask, fetchTasks, moveTask, updateTask } from './tasks-api';
 
 export type ReportFailure = (message: string) => void;
@@ -16,12 +17,14 @@ export type ReportFailure = (message: string) => void;
 type TaskCache = {
   add: (task: Task) => void;
   put: (task: Task) => void;
+  place: (id: string, afterId: string | null) => void;
   remove: (id: string) => void;
 };
 
 type TaskWrite<Variables, Result> = {
   send: (variables: Variables, cached: (id: string) => Task | undefined) => Promise<Result>;
   store: (cache: TaskCache, result: Result, variables: Variables) => void;
+  showAtOnce?: (cache: TaskCache, variables: Variables) => void;
   changedTask?: (variables: Variables) => string;
 };
 
@@ -65,6 +68,12 @@ function taskCache(client: QueryClient, userId: string): TaskCache {
       changeLists((tasks) => tasks.map((other) => (other.id === task.id ? task : other)));
       client.setQueryData(taskDetailQuery(userId, task.id).queryKey, (cached) => cached && task);
     },
+    place: (id, afterId) => {
+      client.setQueryData(
+        taskListQuery(userId, {}).queryKey,
+        (tasks) => tasks && moveAfter(tasks, id, afterId),
+      );
+    },
     remove: (id) => {
       changeLists((tasks) => tasks.filter((task) => task.id !== id));
     },
@@ -99,7 +108,7 @@ export function useTask(id: string) {
 }
 
 function useTaskWrite<Variables, Result>(
-  { send, store, changedTask }: TaskWrite<Variables, Result>,
+  { send, store, showAtOnce, changedTask }: TaskWrite<Variables, Result>,
   onFailure: ReportFailure,
 ) {
   const user = useCurrentUser();
@@ -108,6 +117,13 @@ function useTaskWrite<Variables, Result>(
   return useMutation({
     scope: TASK_WRITE_QUEUE,
     mutationFn: (variables: Variables) => send(variables, (id) => cachedCopy(client, user.id, id)),
+    onMutate: async (variables) => {
+      if (!showAtOnce) return;
+
+      // A list response that is already on its way would undo what the user just did.
+      await client.cancelQueries({ queryKey: taskKeys.lists(user.id) });
+      showAtOnce(taskCache(client, user.id), variables);
+    },
     onSuccess: async (result, variables) => {
       // A response that was requested before this write would undo it.
       await client.cancelQueries({ queryKey: taskKeys.all(user.id) });
@@ -174,6 +190,9 @@ export const useMoveTask = (onFailure: ReportFailure) =>
   useTaskWrite(
     {
       send: ({ id, afterId }: { id: string; afterId: string | null }) => moveTask(id, { afterId }),
+      showAtOnce: (cache, { id, afterId }) => {
+        cache.place(id, afterId);
+      },
       store: (cache, moved) => {
         cache.put(moved);
       },

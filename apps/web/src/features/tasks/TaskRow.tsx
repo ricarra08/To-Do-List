@@ -1,4 +1,8 @@
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import DragIndicator from '@mui/icons-material/DragIndicator';
 import Checkbox from '@mui/material/Checkbox';
+import IconButton from '@mui/material/IconButton';
 import Link from '@mui/material/Link';
 import ListItem from '@mui/material/ListItem';
 import ListItemText from '@mui/material/ListItemText';
@@ -24,18 +28,41 @@ type TaskRowProps = {
 export function TaskRow({ task, onToggle, onDelete, reorder }: TaskRowProps) {
   const titleId = useId();
   const { search } = useLocation();
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: task.id, disabled: !reorder });
 
   return (
     <ListItem
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       disableGutters
       divider
       secondaryAction={<TaskRowMenu title={task.title} reorder={reorder} onDelete={onDelete} />}
+      sx={isDragging ? { zIndex: 1, bgcolor: 'background.paper' } : undefined}
     >
+      {reorder && (
+        <IconButton
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder ${task.title}`}
+          sx={{ color: 'text.secondary', cursor: 'grab', touchAction: 'none', ml: -1.25 }}
+        >
+          <DragIndicator />
+        </IconButton>
+      )}
       <Checkbox
         checked={task.completed}
         onChange={onToggle}
         slotProps={{ input: { 'aria-labelledby': titleId } }}
-        sx={{ ml: -1.25, mr: 0.5 }}
+        sx={{ ml: reorder ? -1.5 : -1.25, mr: 0.5 }}
       />
       <ListItemText
         primary={

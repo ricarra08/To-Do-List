@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import type { Task } from '@todo/contracts';
 import { useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { SortableTasks } from './SortableTasks';
 import { TaskRow } from './TaskRow';
 import { useTaskFilters } from './use-task-filters';
 import {
@@ -57,37 +58,44 @@ export function TaskList({ onWriteFailed }: { onWriteFailed: ReportFailure }) {
           {filtered ? 'No tasks match.' : 'No tasks yet. Add your first one above.'}
         </Typography>
       ) : (
-        <List disablePadding>
-          {tasks.data.map((task, index, all) => {
-            const below = all[index + 1];
-            const moveAfter = (afterId: string | null) => () => {
-              move.mutate({ id: task.id, afterId });
-            };
+        <SortableTasks
+          tasks={tasks.data}
+          onMove={(id, afterId) => {
+            move.mutate({ id, afterId });
+          }}
+        >
+          <List disablePadding>
+            {tasks.data.map((task, index, all) => {
+              const below = all[index + 1];
+              const follow = (afterId: string | null) => () => {
+                move.mutate({ id: task.id, afterId });
+              };
 
-            return (
-              <TaskRow
-                key={task.id}
-                task={task}
-                onToggle={() => {
-                  toggle.mutate(task.id);
-                }}
-                onDelete={() => {
-                  setTaskToDelete(task);
-                  setConfirmingDelete(true);
-                }}
-                reorder={
-                  filtered
-                    ? undefined
-                    : {
-                        // Moving up means following the task two rows above, or going to the top.
-                        onMoveUp: index > 0 ? moveAfter(all[index - 2]?.id ?? null) : undefined,
-                        onMoveDown: below && moveAfter(below.id),
-                      }
-                }
-              />
-            );
-          })}
-        </List>
+              return (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  onToggle={() => {
+                    toggle.mutate(task.id);
+                  }}
+                  onDelete={() => {
+                    setTaskToDelete(task);
+                    setConfirmingDelete(true);
+                  }}
+                  reorder={
+                    filtered
+                      ? undefined
+                      : {
+                          // Moving up means following the task two rows above, or going to the top.
+                          onMoveUp: index > 0 ? follow(all[index - 2]?.id ?? null) : undefined,
+                          onMoveDown: below && follow(below.id),
+                        }
+                  }
+                />
+              );
+            })}
+          </List>
+        </SortableTasks>
       )}
       {taskToDelete && (
         <ConfirmDialog

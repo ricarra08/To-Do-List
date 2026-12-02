@@ -206,6 +206,27 @@ describe('moving a task', () => {
     },
   );
 
+  it('moves the row at once, before the server answers', async () => {
+    const api = serveTasks(threeTasks());
+    const user = userEvent.setup();
+    renderApp('/tasks');
+    const menu = await openMenu(user, 'First');
+    const answer = api.hold();
+
+    await user.click(menu.getByRole('menuitem', { name: 'Move down' }));
+
+    await waitFor(() => expect(shownTasks()).toEqual(['Second', 'First', 'Third']));
+    expect(api.writes).toHaveLength(1);
+    answer();
+  });
+
+  it('gives each row a drag handle named for its task', async () => {
+    serveTasks(threeTasks());
+    renderApp('/tasks');
+
+    expect(await screen.findByRole('button', { name: 'Reorder Second' })).toBeInTheDocument();
+  });
+
   it('offers no Move up on the first row and no Move down on the last', async () => {
     serveTasks(threeTasks());
     const user = userEvent.setup();
@@ -231,6 +252,8 @@ describe('moving a task', () => {
     serveTasks(threeTasks());
     const user = userEvent.setup();
     renderApp('/tasks?status=active');
+    await screen.findByRole('link', { name: 'Second' });
+    expect(screen.queryByRole('button', { name: 'Reorder Second' })).not.toBeInTheDocument();
 
     const menu = await openMenu(user, 'Second');
 
@@ -240,7 +263,7 @@ describe('moving a task', () => {
     expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
   });
 
-  it("shows the server's reason and asks for the list again when a move is refused", async () => {
+  it("puts the row back, shows the server's reason and asks for the list again when a move is refused", async () => {
     const api = serveTasks(threeTasks());
     server.use(
       http.put('/api/tasks/:id/position', () =>
@@ -261,7 +284,7 @@ describe('moving a task', () => {
       'The task to move after is no longer in your list.',
     );
     await waitFor(() => expect(api.reads).toBe(2));
-    expect(shownTasks()).toEqual(['First', 'Second', 'Third']);
+    await waitFor(() => expect(shownTasks()).toEqual(['First', 'Second', 'Third']));
   });
 });
 
