@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createTaskSchema, taskFiltersSchema, taskSchema, updateTaskSchema } from './tasks';
+import {
+  createTaskSchema,
+  moveTaskSchema,
+  taskFiltersSchema,
+  taskSchema,
+  updateTaskSchema,
+} from './tasks';
 
 const USER_ID = '7b1e9c2d-4a5f-4c3b-8d2e-1f0a9b8c7d6e';
 
@@ -100,6 +106,24 @@ describe('updateTaskSchema', () => {
     ['an owner', { version: 1, completed: true, userId: USER_ID }],
   ])('rejects %s', (_label, change) => {
     expect(updateTaskSchema.safeParse(change).success).toBe(false);
+  });
+});
+
+describe('moveTaskSchema', () => {
+  it.each([
+    ['the task to follow', { afterId: TASK.id }],
+    ['null, for the top', { afterId: null }],
+  ])('accepts %s', (_label, position) => {
+    expect(moveTaskSchema.parse(position)).toEqual(position);
+  });
+
+  it.each([
+    ['no afterId', {}],
+    ['a malformed id', { afterId: 'first' }],
+    ['a rank', { afterId: null, rank: 'a0' }],
+    ['an owner', { afterId: null, userId: USER_ID }],
+  ])('rejects %s', (_label, position) => {
+    expect(moveTaskSchema.safeParse(position).success).toBe(false);
   });
 });
 

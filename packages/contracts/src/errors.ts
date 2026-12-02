@@ -6,6 +6,7 @@ export const errorCodeSchema = z.enum([
   'INVALID_CREDENTIALS',
   'NOT_FOUND',
   'VERSION_CONFLICT',
+  'ANCHOR_UNAVAILABLE',
   'RANK_LIMIT',
   'PAYLOAD_TOO_LARGE',
   'UNSUPPORTED_MEDIA_TYPE',

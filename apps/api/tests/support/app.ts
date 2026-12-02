@@ -55,6 +55,7 @@ export function clientFor(app: Express, { cookie }: { cookie: string }) {
     post: (path: string, body: object) => request(app).post(path).set('Cookie', cookie).send(body),
     patch: (path: string, body: object) =>
       request(app).patch(path).set('Cookie', cookie).send(body),
+    put: (path: string, body: object) => request(app).put(path).set('Cookie', cookie).send(body),
     delete: (path: string) => request(app).delete(path).set('Cookie', cookie),
   };
 }

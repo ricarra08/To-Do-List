@@ -1,5 +1,5 @@
 import type { CreateTaskRequest, TaskFilters, UpdateTaskRequest } from '@todo/contracts';
-import { and, asc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, ne, or, sql } from 'drizzle-orm';
 import type { Executor, Transaction } from '../../db/client';
 import { tasks, users } from '../../db/schema';
 import type { TaskRow } from './task.dto';
@@ -15,11 +15,23 @@ export async function lockUserTaskOrder(tx: Transaction, userId: string): Promis
   await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
 }
 
-export async function findFirstRank(db: Executor, userId: string): Promise<string | null> {
+type RankSearch = { after?: string | null; exceptId?: string };
+
+export async function findFirstRank(
+  db: Executor,
+  userId: string,
+  { after, exceptId }: RankSearch = {},
+): Promise<string | null> {
   const [first] = await db
     .select({ rank: tasks.rank })
     .from(tasks)
-    .where(eq(tasks.userId, userId))
+    .where(
+      and(
+        eq(tasks.userId, userId),
+        after ? gt(tasks.rank, after) : undefined,
+        exceptId ? ne(tasks.id, exceptId) : undefined,
+      ),
+    )
     .orderBy(asc(tasks.rank))
     .limit(1);
   return first?.rank ?? null;
@@ -70,6 +82,21 @@ export async function updateTaskAtVersion(
     .set({ ...changes, version: sql`${tasks.version} + 1`, updatedAt: sql`now()` })
     .where(and(ownedBy(userId, id), eq(tasks.version, version)))
     .returning();
+  return row;
+}
+
+export async function updateTaskRank(
+  db: Executor,
+  userId: string,
+  id: string,
+  rank: string,
+): Promise<TaskRow> {
+  const [row] = await db
+    .update(tasks)
+    .set({ rank, updatedAt: sql`now()` })
+    .where(ownedBy(userId, id))
+    .returning();
+  if (!row) throw new Error('The move updated no row.');
   return row;
 }
 

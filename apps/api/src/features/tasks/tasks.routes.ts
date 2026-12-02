@@ -1,4 +1,9 @@
-import { createTaskSchema, taskFiltersSchema, updateTaskSchema } from '@todo/contracts';
+import {
+  createTaskSchema,
+  moveTaskSchema,
+  taskFiltersSchema,
+  updateTaskSchema,
+} from '@todo/contracts';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { parseParams, parseQuery, validateBody } from '../../middleware/validate';
@@ -35,6 +40,13 @@ export function tasksRoutes(tasks: TasksService, auth: AuthService) {
     '/:id',
     validateBody(updateTaskSchema, async (update, req, res) => {
       res.json(await tasks.update(sessionUser(req).id, taskId(req), update));
+    }),
+  );
+
+  router.put(
+    '/:id/position',
+    validateBody(moveTaskSchema, async (position, req, res) => {
+      res.json(await tasks.move(sessionUser(req).id, taskId(req), position));
     }),
   );
 

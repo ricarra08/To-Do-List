@@ -56,6 +56,10 @@ export const updateTaskSchema = z
 
 export type UpdateTaskRequest = z.infer<typeof updateTaskSchema>;
 
+export const moveTaskSchema = z.strictObject({ afterId: z.uuid().nullable() });
+
+export type MoveTaskRequest = z.infer<typeof moveTaskSchema>;
+
 export const taskFiltersSchema = z.strictObject({
   q: z
     .string()

@@ -1,4 +1,10 @@
-import type { CreateTaskRequest, Task, TaskFilters, UpdateTaskRequest } from '@todo/contracts';
+import type {
+  CreateTaskRequest,
+  MoveTaskRequest,
+  Task,
+  TaskFilters,
+  UpdateTaskRequest,
+} from '@todo/contracts';
 import { AppError, notFoundError } from '../../app-error';
 import type { Database, Transaction } from '../../db/client';
 import { rankBetween } from './rank';
@@ -11,6 +17,7 @@ import {
   listTasks,
   lockUserTaskOrder,
   updateTaskAtVersion,
+  updateTaskRank,
 } from './tasks.repository';
 
 export function createTasksService(db: Database) {
@@ -56,6 +63,36 @@ export function createTasksService(db: Database) {
         'VERSION_CONFLICT',
         'This task was changed elsewhere. Reload it before saving.',
       );
+    },
+
+    async move(userId: string, id: string, { afterId }: MoveTaskRequest): Promise<Task> {
+      if (afterId === id) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'A task cannot be moved after itself.');
+      }
+
+      const row = await withTaskOrderLocked(userId, async (tx) => {
+        const task = await findTask(tx, userId, id);
+        if (!task) throw notFoundError();
+
+        const anchor = afterId === null ? null : await findTask(tx, userId, afterId);
+        if (anchor === undefined) {
+          throw new AppError(
+            409,
+            'ANCHOR_UNAVAILABLE',
+            'The task to move after is no longer in your list.',
+          );
+        }
+
+        const before = anchor?.rank ?? null;
+        const next = await findFirstRank(tx, userId, { after: before, exceptId: id });
+        // Ranks are ASCII, so < orders them as the column's C collation does.
+        const inPlace =
+          (before === null || before < task.rank) && (next === null || task.rank < next);
+
+        return inPlace ? task : updateTaskRank(tx, userId, id, rankBetween(before, next));
+      });
+
+      return toTaskDto(row);
     },
 
     async remove(userId: string, id: string): Promise<void> {

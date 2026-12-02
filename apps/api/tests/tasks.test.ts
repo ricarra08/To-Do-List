@@ -38,6 +38,9 @@ async function titlesFor(user: SignedInUser, filters: Record<string, string>): P
 const complete = (user: SignedInUser, task: Task) =>
   as(user).patch(`/api/tasks/${task.id}`, { version: task.version, completed: true });
 
+const move = (user: SignedInUser, id: string, afterId: string | null) =>
+  as(user).put(`/api/tasks/${id}/position`, { afterId });
+
 async function countTasks(): Promise<number> {
   const { rows } = await pool.query<{ count: number }>('select count(*)::int as count from tasks');
   return rows[0]!.count;
@@ -328,6 +331,95 @@ describe('DELETE /api/tasks/:id', () => {
   });
 });
 
+describe('PUT /api/tasks/:id/position', () => {
+  let first: Task;
+  let second: Task;
+  let third: Task;
+
+  beforeEach(async () => {
+    third = await createTask(alice, { title: 'Third' });
+    second = await createTask(alice, { title: 'Second' });
+    first = await createTask(alice, { title: 'First' });
+  });
+
+  it.each([
+    ['the top', () => [third, null] as const, ['Third', 'First', 'Second']],
+    ['the middle', () => [third, first] as const, ['First', 'Third', 'Second']],
+    ['the bottom', () => [first, third] as const, ['Second', 'Third', 'First']],
+  ])('moves a task to %s without changing its version', async (_label, pick, expected) => {
+    const [task, after] = pick();
+
+    const response = await move(alice, task.id, after?.id ?? null);
+
+    expect(response.status).toBe(200);
+    expect(taskSchema.parse(response.body)).toMatchObject({ id: task.id, version: task.version });
+    expect(await titlesFor(alice, {})).toEqual(expected);
+  });
+
+  it.each([
+    ['first, to the top', () => [first, null] as const],
+    ['second, after the first', () => [second, first] as const],
+    ['last, after the second', () => [third, second] as const],
+  ])('changes nothing for a task that is already %s', async (_label, pick) => {
+    const [task, after] = pick();
+
+    const response = await move(alice, task.id, after?.id ?? null);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(task);
+    expect(await listTasks(alice)).toEqual([first, second, third]);
+  });
+
+  it('answers 400 when a task is moved after itself', async () => {
+    const response = await move(alice, second.id, second.id);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
+    expect(await listTasks(alice)).toEqual([first, second, third]);
+  });
+
+  it.each([
+    ['a task that does not exist', () => randomUUID()],
+    ['another user’s task', async () => (await createTask(bob)).id],
+  ])('answers 409 for %s as the anchor, and moves nothing', async (_label, anchorId) => {
+    const response = await move(alice, third.id, await anchorId());
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      error: {
+        code: 'ANCHOR_UNAVAILABLE',
+        message: 'The task to move after is no longer in your list.',
+      },
+    });
+    expect(await listTasks(alice)).toEqual([first, second, third]);
+  });
+
+  it.each([
+    ['no afterId', {}],
+    ['a malformed afterId', { afterId: 'first' }],
+    ['a rank', { afterId: null, rank: 'a0' }],
+  ])('answers %s with 400 and moves nothing', async (_label, position) => {
+    const response = await as(alice).put(`/api/tasks/${third.id}/position`, position);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
+    expect(await listTasks(alice)).toEqual([first, second, third]);
+  });
+
+  it('keeps ranks unique when ten moves arrive at once', async () => {
+    const tasks = [first, second, third];
+
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, (_, index) => move(alice, tasks[index % 3]!.id, null)),
+    );
+
+    expect(responses.map((response) => response.status)).toEqual(Array(10).fill(200));
+    const after = await listTasks(alice);
+    expect(new Set(after.map((task) => task.rank)).size).toBe(3);
+    expect(after.map((task) => task.id).sort()).toEqual(tasks.map((task) => task.id).sort());
+  });
+});
+
 describe('another user’s task', () => {
   it.each([
     ['read', (id: string) => as(bob).get(`/api/tasks/${id}`)],
@@ -335,6 +427,7 @@ describe('another user’s task', () => {
       'changed',
       (id: string) => as(bob).patch(`/api/tasks/${id}`, { version: 1, title: 'Taken over' }),
     ],
+    ['moved', (id: string) => move(bob, id, null)],
     ['deleted', (id: string) => as(bob).delete(`/api/tasks/${id}`)],
   ])('cannot be %s: the answer is the 404 of a missing task', async (_label, attempt) => {
     const task = await createTask(alice);
@@ -358,6 +451,10 @@ describe('without a session', () => {
       'PATCH /api/tasks/:id',
       () => request(app).patch(`/api/tasks/${id}`).send({ version: 1, completed: true }),
     ],
+    [
+      'PUT /api/tasks/:id/position',
+      () => request(app).put(`/api/tasks/${id}/position`).send({ afterId: null }),
+    ],
     ['DELETE /api/tasks/:id', () => request(app).delete(`/api/tasks/${id}`)],
   ])('%s answers 401', async (_label, attempt) => {
     const response = await attempt();
@@ -374,6 +471,7 @@ describe('a malformed task id', () => {
   it.each([
     ['read', () => as(alice).get('/api/tasks/not-a-uuid')],
     ['changed', () => as(alice).patch('/api/tasks/not-a-uuid', { version: 1, completed: true })],
+    ['moved', () => as(alice).put('/api/tasks/not-a-uuid/position', { afterId: null })],
     ['deleted', () => as(alice).delete('/api/tasks/not-a-uuid')],
   ])('cannot be %s: 400', async (_label, attempt) => {
     const response = await attempt();
