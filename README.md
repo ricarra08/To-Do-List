@@ -40,9 +40,11 @@ This needs Node 24 (`nvm use` reads `.nvmrc`) and Docker for the database.
 ```sh
 cp .env.example .env
 npm ci
-npm run dev:db   # PostgreSQL in Docker on 127.0.0.1:5432, then migrations and the demo users
-npm run dev      # API on port 3000, web on http://localhost:5173
+npm run dev:db
+npm run dev
 ```
+
+`npm run dev:db` starts PostgreSQL in Docker on `127.0.0.1:5432`, applies the migrations and adds the demo users. `npm run dev` starts the API on port 3000 and the web app on port 5173.
 
 Open http://localhost:5173 and use the same logins. This database is separate from the Docker mode's. Saving a web file hot-reloads the page; saving an API file restarts the API. Vite proxies `/api` to the API, so the browser sees one origin in both modes and CORS is never enabled.
 
@@ -53,11 +55,11 @@ Open http://localhost:5173 and use the same logins. This database is separate fr
 ### Tests
 
 ```sh
-npm run dev:db   # once: the API tests use a real PostgreSQL
+npm run dev:db
 npm test
 ```
 
-This runs 402 tests across the three workspaces. The API tests use `todo_test`, a separate database with its own user that `npm run dev:db` creates beside the development one. The suite refuses to start against a database whose name does not end in `_test`.
+The first command is needed once, because the API tests use a real PostgreSQL. `npm test` runs 402 tests across the three workspaces. The API tests use `todo_test`, a separate database with its own user that `npm run dev:db` creates beside the development one. The suite refuses to start against a database whose name does not end in `_test`.
 
 Also available: `npm run test:coverage`, `npm run lint`, `npm run typecheck` and `npm run build`. GitHub Actions runs the install, lint, format check, typecheck, tests and build on every push to `main`.
 
